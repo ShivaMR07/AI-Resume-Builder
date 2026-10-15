@@ -1,0 +1,121 @@
+:root {
+  color: #e2e8f0;
+  background: #020817;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top, rgba(124, 58, 237, 0.22), transparent 30%),
+    linear-gradient(180deg, #020817 0%, #0f172a 100%);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+:where(button, a[href], input, textarea, select):focus-visible {
+  outline: 2px solid #59d5bb;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin-top: 0;
+}
+
+@media (max-width: 1120px) and (min-width: 769px) {
+  .landing-shell .landing-nav-inner {
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .landing-shell .landing-brand {
+    flex-shrink: 0;
+  }
+
+  .landing-shell .landing-nav-links {
+    gap: 12px;
+  }
+
+  .landing-shell .landing-nav-links a {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .landing-shell .landing-nav-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .landing-shell .landing-nav-actions > button {
+    padding: 0.65rem 0.65rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .landing-shell .landing-nav-inner {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .landing-shell .landing-nav-links {
+    display: none;
+  }
+
+  .landing-shell .landing-nav-actions {
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .landing-shell .landing-nav-actions > button {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0.4rem;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}

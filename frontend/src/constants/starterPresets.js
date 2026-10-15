@@ -1,0 +1,138 @@
+export const STARTER_PRESETS = {
+  software: {
+    name: 'Full Stack Engineer - Tech Resume',
+    fullName: 'Alex Morgan',
+    title: 'Senior Full Stack Software Engineer',
+    email: 'alex.morgan@example.com',
+    phone: '+1 (555) 234-5678',
+    location: 'San Francisco, CA',
+    website: 'https://github.com/alexmorgan',
+    templateId: 'modern',
+    summary: 'Senior Software Engineer with 6+ years of experience architecting distributed cloud systems, high-throughput microservices, and reactive web applications. Proven track record of scaling platforms to 2M+ monthly active users while driving 35% improvements in API latency.',
+    skills: ['JavaScript', 'TypeScript', 'React', 'Node.js', 'PostgreSQL', 'Docker', 'AWS', 'Redis', 'GraphQL', 'CI/CD Pipelines', 'System Design', 'Agile / Scrum'],
+    experience: [
+      {
+        role: 'Senior Software Engineer',
+        company: 'CloudScale Technologies',
+        period: '2022 — Present',
+        summary: 'Lead engineering squad for high-concurrency billing and analytics platform.',
+        bullets: [
+          'Architected and deployed event-driven payment processing pipeline using Node.js and Redis, handling $45M+ in annual transaction volume with 99.99% uptime.',
+          'Spearheaded transition from legacy monolith to Dockerized microservices on AWS ECS, reducing deployment cycle times by 65%.',
+          'Optimized PostgreSQL query indexes and read-replicas, slashing p99 latency from 420ms to 85ms across high-traffic endpoints.',
+        ],
+      },
+      {
+        role: 'Software Engineer',
+        company: 'Apex Digital Labs',
+        period: '2019 — 2022',
+        summary: 'Developed customer-facing dashboard and RESTful backend services.',
+        bullets: [
+          'Engineered responsive React SPA dashboard with reusable design system, increasing daily active user engagement by 28%.',
+          'Automated end-to-end integration test suites with Jest and Cypress, elevating test coverage to 88% and cutting regression defects by 40%.',
+        ],
+      },
+    ],
+    education: [
+      {
+        school: 'University of California, Berkeley',
+        degree: 'B.S. in Computer Science',
+        period: '2015 — 2019',
+        details: 'Dean\'s Honor List, Focus on Distributed Systems and Operating Systems.',
+      },
+    ],
+    projects: [
+      {
+        name: 'Distributed Task Queue (Open Source)',
+        description: 'Lightweight fault-tolerant job scheduler built with Go and Redis, starred by 1,200+ developers on GitHub.',
+        impact: 'Over 50,000 monthly downloads',
+      },
+    ],
+    certifications: ['AWS Certified Solutions Architect – Associate', 'Certified Kubernetes Application Developer (CKAD)'],
+    achievements: ['Won 1st Place at TechCrunch Hackathon 2023', 'Mentored 12 junior software engineers across company ERGs'],
+    targetRole: 'Staff Software Engineer',
+    targetCompany: 'Enterprise SaaS',
+    formatting: {
+      accentColor: '#6366f1',
+      fontFamily: 'Inter',
+      spacing: 'normal',
+      visibleSections: {
+        summary: true,
+        experience: true,
+        projects: true,
+        education: true,
+        skills: true,
+        certifications: true,
+        achievements: true,
+      },
+    },
+  },
+  product: {
+    name: 'Lead Product Manager Resume',
+    fullName: 'Sarah Chen',
+    title: 'Lead Product Manager',
+    email: 'sarah.chen@example.com',
+    phone: '+1 (555) 876-5432',
+    location: 'New York, NY',
+    website: 'https://linkedin.com/in/sarahchen-pm',
+    templateId: 'minimal',
+    summary: 'Results-driven Lead Product Manager with 7+ years of experience leading cross-functional teams in B2B SaaS and enterprise fintech. Expert in customer discovery, data-informed roadmapping, and GTM execution resulting in $18M+ net new ARR.',
+    skills: ['Product Strategy', 'Customer Discovery', 'Data Analytics (SQL, Mixpanel)', 'Roadmapping', 'Agile / Scrum', 'GTM Strategy', 'User Research', 'A/B Testing', 'Stakeholder Alignment'],
+    experience: [
+      {
+        role: 'Lead Product Manager',
+        company: 'Fintech Velocity Corp',
+        period: '2021 — Present',
+        summary: 'Owned core onboarding, compliance, and developer API experience.',
+        bullets: [
+          'Orchestrated redesign of enterprise onboarding funnel, increasing customer conversion by 34% and generating $6.2M in annualized recurring revenue.',
+          'Pioneered AI-assisted document verification workflow, reducing customer verification turnaround time from 48 hours to under 3 minutes.',
+          'Managed product backlog and sprint execution for 14-person cross-functional squad (engineering, design, compliance, QA).',
+        ],
+      },
+      {
+        role: 'Senior Product Manager',
+        company: 'Nexus Software',
+        period: '2018 — 2021',
+        summary: 'Led mobile application product line from 0 to 1.',
+        bullets: [
+          'Launched iOS and Android mobile apps from concept to 450K+ downloads with a 4.8-star App Store rating within 12 months.',
+          'Conducted 80+ customer discovery interviews to synthesize critical JTBD and prioritize high-retention feature backlog.',
+        ],
+      },
+    ],
+    education: [
+      {
+        school: 'Columbia University',
+        degree: 'B.A. in Economics & Information Systems',
+        period: '2014 — 2018',
+        details: 'Magna Cum Laude, President of Product Management Society.',
+      },
+    ],
+    projects: [
+      {
+        name: 'Open Product Framework',
+        description: 'Open-source PRD template and prioritization rubric adopted by 3,000+ PMs worldwide.',
+        impact: 'Featured on Product Hunt #2 Product of the Day',
+      },
+    ],
+    certifications: ['Pragmatic Institute Certified (PMC-III)', 'Scrum Alliance Certified Scrum Product Owner (CSPO)'],
+    achievements: ['Speaker at ProductCon 2024 (Topic: AI in B2B Roadmaps)', 'Delivered highest user retention score across company portfolio in 2023'],
+    targetRole: 'Director of Product Management',
+    targetCompany: 'Growth-Stage Fintech',
+    formatting: {
+      accentColor: '#0f766e',
+      fontFamily: 'Outfit',
+      spacing: 'normal',
+      visibleSections: {
+        summary: true,
+        experience: true,
+        projects: true,
+        education: true,
+        skills: true,
+        certifications: true,
+        achievements: true,
+      },
+    },
+  },
+};

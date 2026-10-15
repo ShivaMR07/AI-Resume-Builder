@@ -1,575 +1,188 @@
-# AI Resume Builder
+# ResumePilot AI — Enterprise Resume Studio & ATS Matcher
 
-An AI-powered resume building platform that helps users create professional, ATS-friendly resumes using intelligent content generation, structured templates, and personalized career recommendations.
+> An account-based, privacy-first SaaS platform designed to build, audit, and tailor interview-winning resumes using LangChain-orchestrated LLM models, a deterministic STAR/ATS engine, and pixel-perfect PDF export.
 
-## Project Overview
+[![Node.js CI](https://img.shields.io/badge/Node.js-v20%2B-green.svg)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev/)
+[![Express](https://img.shields.io/badge/Express-5.2-lightgrey.svg)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-brightgreen.svg)](https://www.mongodb.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-Core%20%26%20OpenAI-purple.svg)](https://js.langchain.com/)
+[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
 
-AI Resume Builder is a full-stack web application designed to simplify the resume creation process.
+---
 
-The application allows users to enter their personal information, education, skills, projects, work experience, and career preferences. The system uses Artificial Intelligence to improve resume content, generate professional descriptions, identify missing information, and help users create a resume optimized for Applicant Tracking Systems.
+## 📌 Table of Contents
+- [Overview & Architecture](#-overview--architecture)
+- [Key Features](#-key-features)
+- [Engineering Documentation](#-engineering-documentation)
+- [Requirements](#-requirements)
+- [Quick Start Guide](#-quick-start-guide)
+- [Environment Configuration](#-environment-configuration)
+- [API Reference](#-api-reference)
+- [Testing & Quality Assurance](#-testing--quality-assurance)
+- [Deployment & Production Topology](#-deployment--production-topology)
 
-The goal is to provide students, fresh graduates, and professionals with an efficient way to create high-quality resumes tailored to specific career opportunities.
+---
 
-## Key Features
+## 🚀 Overview & Architecture
 
-### User Authentication
+Modern Applicant Tracking Systems (ATS) automatically filter out over 75% of candidate resumes prior to human recruiter review due to keyword absence, weak action verbs, lack of quantifiable metrics, or complex layout parsing failures.
 
-* User registration and login
-* Secure authentication
-* User profile management
-* Persistent user data
+**ResumePilot AI** bridges this gap by combining:
+1. **Interactive Resume Studio**: Split-screen reactive workspace with live document preview and real-time template switching across 5 ATS-approved layouts.
+2. **LangChain & Grounded STAR Engine**: Transforms passive descriptions into Google XYZ achievement bullets (*"Accomplished [X] as measured by [Y] by doing [Z]"*) with strict anti-hallucination guardrails and resilient deterministic offline fallbacks.
+3. **Explainable ATS Job Matcher**: Real-time parser extracting keywords and competencies from target job requisitions, computing an explainable 0–100 score with one-click keyword gap remediation.
+4. **Reliable Dual-Format Export**: High-resolution 2x visual canvas PDF export (`html2canvas` + `jsPDF`) and clean ASCII plain text export for legacy enterprise job gateways.
 
-### Resume Creation
+---
 
-* Create resumes from structured information
-* Personal information management
-* Education section
-* Skills section
-* Work experience
-* Projects
-* Certifications
-* Achievements
-* Career objective or professional summary
+## ✨ Key Features
 
-### AI-Powered Resume Enhancement
+- **Google XYZ / STAR Bullet Optimizer**: Rewrites weak draft bullets into metric-driven accomplishments using high-impact past-tense action verbs.
+- **Explainable ATS Scorer**: Evaluates resumes across 5 weighted criteria:
+  - Keyword Match (35%)
+  - Skills Coverage (25%)
+  - Experience Depth (20%)
+  - Formatting Compliance (10%)
+  - Quantifiable Metrics (10%)
+- **5 Recruiter-Approved Templates**:
+  - `Modern Accent`: Dual-column layout with left branding sidebar (Tech & Engineering).
+  - `Classic Corporate`: Traditional single-column serif presentation (Finance, Consulting, Law).
+  - `Editorial Minimal`: High-whitespace layout focusing on crisp typography (Design, Product).
+  - `Tech & Engineering`: Developer-centric terminal header and dense skills matrix.
+  - `Executive Leadership`: Contrast banner header with executive dual-column competencies.
+- **Design Customizer**: Curated color palettes, font family selection (Inter, Outfit, Merriweather, JetBrains Mono), spacing density toggles, and section visibility controls.
+- **Bring Your Own Key (BYOK)**: Privacy-preserving custom OpenAI key storage in user profiles with automated deterministic fallback whenever keys are omitted or rate-limited.
+- **Resume Duplication**: 1-click clone feature to maintain tailored variations for different target roles.
 
-* AI-generated professional summaries
-* AI-powered project descriptions
-* Experience description improvement
-* Skill recommendations
-* Grammar and language improvement
-* Professional wording suggestions
-* Resume content optimization
+---
 
-### ATS Optimization
+## 📚 Engineering Documentation
 
-The system helps improve resume compatibility with Applicant Tracking Systems by analyzing:
+Comprehensive project documentation is available in the [`docs/`](./docs) directory:
 
-* Keywords
-* Skills
-* Job-specific terminology
-* Resume structure
-* Content completeness
-* Section organization
+- 📄 **[Business Requirements Document (BRD)](./docs/BRD.md)**: Industry research, ATS landscape analysis, user personas, problem validation, and success metrics.
+- 📄 **[Product Requirements Document (PRD)](./docs/PRD.md)**: Functional specifications, user stories, acceptance criteria, non-functional requirements, and data models.
+- 📄 **[Technical Requirements Document (TRD)](./docs/TRD.md)**: Tech stack rationale, full API contracts, database schemas, LangChain integration, and mathematical ATS scoring formulations.
+- 📄 **[UX Flows & Wireframes](./docs/UX_FLOWS.md)**: Complete user journey maps, screen wireframes, micro-interaction guidelines, and WCAG 2.1 AA accessibility standards.
+- 📄 **[High-Level Design (HLD)](./docs/HLD.md)**: Architecture diagrams, sequence diagrams, containerization topology, and scalability strategies.
 
-### Resume Templates
+---
 
-Users can select from professionally designed resume templates and preview their resume before downloading it.
+## 💻 Requirements
 
-### Resume Export
+- **Node.js**: v20.0.0 or newer (tested on v24.15)
+- **npm**: v10.0.0 or newer
+- **MongoDB**: v6.0 or newer (Local instance or MongoDB Atlas cluster)
 
-* Resume preview
-* PDF generation
-* Professional formatting
-* Downloadable resume
+---
 
-### Job-Specific Resume Customization
+## ⚡ Quick Start Guide
 
-Users can provide a job description and receive AI-assisted recommendations for tailoring their resume toward the specified role.
-
-## Application Workflow
-
-```text
-User Registration
-        |
-        v
-Create User Profile
-        |
-        v
-Enter Resume Information
-        |
-        v
-AI Content Analysis
-        |
-        v
-AI Suggestions and Improvements
-        |
-        v
-ATS Optimization
-        |
-        v
-Select Resume Template
-        |
-        v
-Preview Resume
-        |
-        v
-Generate PDF
-        |
-        v
-Download Resume
+### 1. Install Dependencies
+Run the root script to install dependencies across both `backend` and `frontend`:
+```powershell
+npm run install:all
 ```
 
-## System Architecture
-
-```text
-                    AI Resume Builder
-                           |
-          +----------------+----------------+
-          |                                 |
-          v                                 v
-     Frontend                         Backend API
-          |                                 |
-          |                         +-------+-------+
-          |                         |               |
-          v                         v               v
-     React UI                  Authentication    Resume API
-                                    |               |
-                                    v               v
-                                Database        AI Service
-                                                    |
-                                                    v
-                                              AI Model/API
-                                                    |
-                                                    v
-                                           Resume Analysis
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` in the project root:
+```powershell
+Copy-Item .env.example .env
 ```
 
-## Technology Stack
-
-### Frontend
-
-* React.js
-* JavaScript
-* HTML5
-* CSS3
-* Axios
-* React Router
-
-### Backend
-
-* Node.js
-* Express.js
-* REST API
-
-### Database
-
-* MongoDB
-* Mongoose
-
-### Artificial Intelligence
-
-* Large Language Models
-* Natural Language Processing
-* Prompt Engineering
-* AI-based content generation
-* Resume analysis
-* ATS keyword analysis
-
-### Authentication
-
-* JWT
-* Password hashing
-
-### Development Tools
-
-* Git
-* GitHub
-* VS Code
-* Postman
-* npm
-
-## Project Structure
-
-```text
-AI-Resume-Builder/
-│
-├── frontend/
-│   │
-│   ├── public/
-│   │
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── hooks/
-│   │   ├── utils/
-│   │   ├── App.js
-│   │   └── index.js
-│   │
-│   ├── package.json
-│   └── README.md
-│
-├── backend/
-│   │
-│   ├── controllers/
-│   ├── models/
-│   ├── routes/
-│   ├── middleware/
-│   ├── services/
-│   ├── config/
-│   ├── server.js
-│   └── package.json
-│
-├── .gitignore
-├── .env.example
-└── README.md
+Ensure `MONGODB_URI` points to a reachable MongoDB database and set `JWT_SECRET` to a cryptographically secure random string (at least 32 characters):
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-## Core Modules
+*(Optional)* Configure an `OPENAI_API_KEY` for cloud LLM processing. If omitted, the platform automatically utilizes its high-performance deterministic STAR and ATS keyword engine.
 
-### 1. Authentication Module
-
-Responsible for:
-
-* User registration
-* User login
-* JWT authentication
-* Password security
-* Protected routes
-
-### 2. Resume Management Module
-
-Responsible for:
-
-* Creating resumes
-* Updating resumes
-* Deleting resumes
-* Saving resume information
-* Retrieving saved resumes
-
-### 3. AI Content Generation Module
-
-Responsible for generating and improving:
-
-* Professional summaries
-* Project descriptions
-* Work experience descriptions
-* Career objectives
-* Skills suggestions
-
-### 4. ATS Analysis Module
-
-The ATS analyzer evaluates the resume against a provided job description and identifies relevant keywords, missing skills, and potential content improvements.
-
-### 5. Template Module
-
-Responsible for:
-
-* Resume template selection
-* Resume rendering
-* Formatting
-* Preview generation
-
-### 6. PDF Generation Module
-
-Converts the completed resume into a downloadable PDF while preserving the selected template and formatting.
-
-## Database Design
-
-### User
-
-```text
-User
- |
- +-- name
- +-- email
- +-- password
- +-- createdAt
- +-- updatedAt
-```
-
-### Resume
-
-```text
-Resume
- |
- +-- userId
- +-- personalInformation
- +-- summary
- +-- education
- +-- skills
- +-- experience
- +-- projects
- +-- certifications
- +-- achievements
- +-- template
- +-- createdAt
- +-- updatedAt
-```
-
-## API Structure
-
-Example API endpoints:
-
-### Authentication
-
-```text
-POST /api/auth/register
-POST /api/auth/login
-GET  /api/auth/profile
-```
-
-### Resume
-
-```text
-POST   /api/resumes
-GET    /api/resumes
-GET    /api/resumes/:id
-PUT    /api/resumes/:id
-DELETE /api/resumes/:id
-```
-
-### AI
-
-```text
-POST /api/ai/generate-summary
-POST /api/ai/improve-description
-POST /api/ai/analyze-resume
-POST /api/ai/ats-analysis
-```
-
-## Environment Variables
-
-Create a `.env` file in the backend directory.
-
-Example:
-
-```text
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-AI_API_KEY=your_ai_api_key
-```
-
-Do not commit `.env` files or API keys to GitHub.
-
-Use `.env.example` to document required environment variables.
-
-## Installation
-
-### Prerequisites
-
-Make sure the following are installed:
-
-* Node.js
-* npm
-* MongoDB
-* Git
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/your-username/ai-resume-builder.git
-cd ai-resume-builder
-```
-
-### Install Frontend Dependencies
-
-```bash
-cd frontend
-npm install
-```
-
-### Install Backend Dependencies
-
-Open another terminal:
-
-```bash
-cd backend
-npm install
-```
-
-### Configure Environment Variables
-
-Create a `.env` file inside the backend directory and configure the required variables.
-
-### Start the Backend
-
-```bash
-cd backend
+### 3. Launch Development Servers
+Start both backend (Port 5000) and frontend (Port 5173) concurrently:
+```powershell
 npm run dev
 ```
 
-The backend will run on:
+- **Frontend Client**: [http://localhost:5173](http://localhost:5173)
+- **Backend API Health**: [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health)
 
-```text
-http://localhost:5000
+---
+
+## ⚙️ Environment Configuration
+
+| Variable | Required | Default | Purpose |
+| :--- | :--- | :--- | :--- |
+| `NODE_ENV` | No | `development` | Runtime mode (`development`, `production`, `test`). |
+| `PORT` | No | `5000` | Backend Express listening port. |
+| `MONGODB_URI` | **Yes** | — | MongoDB connection string (local or Atlas URI). |
+| `JWT_SECRET` | **Yes** | — | Cryptographic secret for signing session tokens (min 32 chars). |
+| `JWT_EXPIRES_IN` | No | `7d` | Lifetime of signed JWT tokens. |
+| `CORS_ORIGIN` | No | `http://localhost:5173` | Allowed origins for cross-origin requests. |
+| `OPENAI_API_KEY` | No | — | Optional platform OpenAI key for LangChain operations. |
+| `VITE_API_BASE_URL`| No | `/api/v1` | Custom frontend API URL if hosted across domains. |
+
+---
+
+## 🔌 API Reference
+
+All application endpoints are prefixed with `/api/v1`.
+
+### Authentication & Profile
+- `POST /api/v1/auth/register` — Register a new account (`username`, `email`, `password`, optional `fullName`, `targetRole`).
+- `POST /api/v1/auth/login` — Sign in and obtain a JWT bearer token.
+- `GET /api/v1/auth/me` — Retrieve the currently authenticated user record.
+- `PATCH /api/v1/auth/profile` — Update candidate profile defaults and optional BYOK API key.
+- `POST /api/v1/auth/logout` — Revoke active session tokens by incrementing `tokenVersion`.
+
+### Resumes & Export
+- `GET /api/v1/resumes` — List all resumes owned by the authenticated user.
+- `POST /api/v1/resumes` — Create a new resume record.
+- `GET /api/v1/resumes/:id` — Retrieve a single resume by its ID.
+- `PATCH /api/v1/resumes/:id` — Update resume content, visual formatting, or metadata.
+- `DELETE /api/v1/resumes/:id` — Permanently delete a resume.
+- `POST /api/v1/resumes/:id/duplicate` — Duplicate a resume for role-specific tailoring.
+- `GET /api/v1/resumes/:id/export-text` — Download formatted ATS-compliant plain text.
+
+### AI Intelligence & ATS Audit
+- `POST /api/v1/ai/improve-bullet` — Polish bullet points with Google XYZ formula.
+- `POST /api/v1/ai/generate-summary` — Generate grounded professional summaries.
+- `POST /api/v1/ai/suggest-skills` — Recommend in-demand technical and soft skills.
+- `POST /api/v1/ai/analyze-jd` — Audit resume against target job description and compute ATS scores.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+Run the unified test suites across backend and frontend:
+```powershell
+# Run all unit, integration, and E2E tests
+npm test
+
+# Run backend end-to-end suite with MongoMemoryServer
+npm run test:e2e
+
+# Validate frontend production build
+npm run build
 ```
 
-### Start the Frontend
+The backend E2E test suite automatically spawns an isolated in-memory MongoDB instance to validate:
+- Account creation, credential verification, and email case-insensitivity.
+- Multi-tenant data isolation (cross-account 404 enforcement).
+- Session revocation upon logout via `tokenVersion`.
+- Complete resume CRUD, cloning, and plain text export.
+- AI bullet optimization, grounded summary synthesis, skill suggestions, and weighted ATS score calculations.
 
-```bash
-cd frontend
-npm start
+---
+
+## 🐳 Deployment & Production Topology
+
+The platform includes a containerized multi-container configuration via Docker Compose:
+
+```powershell
+docker compose up --build -d
 ```
 
-The frontend will run on:
-
-```text
-http://localhost:3000
-```
-
-## Example AI Workflow
-
-A user can provide:
-
-```text
-Project:
-Developed an e-commerce website using React and Node.js.
-```
-
-The AI can transform it into a more professional description such as:
-
-```text
-Developed a full-stack e-commerce application using React.js and Node.js,
-implementing REST APIs, product management, authentication, and responsive
-user interfaces.
-```
-
-The generated content can then be reviewed and edited by the user before being added to the final resume.
-
-## ATS Analysis Workflow
-
-The user provides:
-
-1. Resume
-2. Job description
-
-The system analyzes the content and identifies:
-
-```text
-Resume
-   |
-   v
-Extract Resume Content
-   |
-   v
-Extract Job Description Keywords
-   |
-   v
-Compare Skills and Keywords
-   |
-   v
-Identify Missing Keywords
-   |
-   v
-Generate Suggestions
-   |
-   v
-Display ATS Analysis
-```
-
-The analysis is intended to assist users in improving their resumes and does not guarantee a particular hiring outcome.
-
-## Security Considerations
-
-The application should follow standard security practices including:
-
-* Password hashing
-* JWT-based authentication
-* Protected API routes
-* Input validation
-* Environment variable protection
-* API key protection
-* CORS configuration
-* Secure database access
-* Sanitization of user input
-
-## Testing
-
-Backend APIs can be tested using Postman.
-
-Example:
-
-```text
-POST /api/auth/register
-POST /api/auth/login
-POST /api/resumes
-GET  /api/resumes
-PUT  /api/resumes/:id
-DELETE /api/resumes/:id
-```
-
-Frontend functionality should be tested for:
-
-* Registration
-* Login
-* Resume creation
-* Resume editing
-* AI generation
-* ATS analysis
-* Template selection
-* PDF generation
-* Resume download
-
-## Future Enhancements
-
-Potential future improvements include:
-
-* Multiple professional resume templates
-* Cover letter generation
-* LinkedIn profile optimization
-* Job recommendation system
-* Resume version management
-* Resume comparison
-* Advanced ATS scoring
-* Interview question generation
-* Job application tracking
-* Portfolio generation
-* Multilingual resume generation
-* Voice-based resume creation
-* Personalized career recommendations
-
-## Project Goals
-
-The main goals of the project are to:
-
-* Reduce the time required to create a professional resume
-* Improve the quality of resume content
-* Assist users with ATS optimization
-* Provide an easy-to-use resume creation interface
-* Demonstrate practical implementation of Generative AI
-* Combine AI, full-stack development, databases, and document generation into a single application
-
-## Learning Outcomes
-
-This project demonstrates practical knowledge of:
-
-* Full-stack web development
-* React.js
-* Node.js and Express.js
-* REST API development
-* MongoDB
-* Authentication and authorization
-* Generative AI
-* Natural Language Processing
-* Prompt engineering
-* ATS-oriented text analysis
-* PDF generation
-* Git and GitHub
-* Software architecture
-
-## Contribution
-
-Contributions are welcome.
-
-To contribute:
-
-```bash
-git checkout -b feature/your-feature
-```
-
-Make your changes, test them, and commit:
-
-```bash
-git add .
-git commit -m "Add your feature"
-git push origin feature/your-feature
-```
-
-Then create a pull request.
-
-## License
-
-This project is developed for educational and portfolio purposes.
-
-If a specific open-source license is required, the project can be released under an appropriate license such as the MIT License.
-
-## Author
-
-**Shiva MR**
-
-AI Resume Builder
-
-Developed as a full-stack Generative AI project demonstrating AI-assisted resume creation, optimization, and professional document generation.
+- **`frontend` Container**: Multi-stage build with Nginx serving optimized static assets and reverse-proxying `/api/v1/` to the backend.
+- **`backend` Container**: Node.js Alpine runtime running Express with rate-limiting and security headers.
+- **`database` Container**: Official MongoDB 8.0 image with persistent volume mapping.
