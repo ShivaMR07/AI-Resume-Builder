@@ -109,9 +109,34 @@ async function analyzeJd(req, res) {
   }
 }
 
+async function rewriteText(req, res) {
+  const text = cleanText(req.body?.text);
+  const tone = cleanText(req.body?.tone) || 'impactful';
+  const targetRole = cleanText(req.body?.targetRole);
+  const userApiKey = req.body?.userApiKey || req.user.profile?.byokApiKey || '';
+
+  if (!text) {
+    return sendError(res, 400, 'VALIDATION_FAILED', 'Text to rewrite is required.');
+  }
+
+  try {
+    const result = await aiService.rewriteContent({
+      text,
+      tone,
+      targetRole,
+      userApiKey,
+    });
+    return res.json(result);
+  } catch (error) {
+    console.error('AI rewrite error:', error.message);
+    return res.status(500).json({ error: { code: 'AI_ERROR', message: error.message } });
+  }
+}
+
 module.exports = {
   improveBullet,
   generateSummary,
   suggestSkills,
   analyzeJd,
+  rewriteText,
 };

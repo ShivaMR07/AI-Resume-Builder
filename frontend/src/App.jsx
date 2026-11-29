@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { API_BASE } from './services/api';
-import { exportVisualPdf, exportAtsText } from './services/exportService';
+import { exportVisualPdf, exportDocx, exportAtsText } from './services/exportService';
 import { emptyResume, TEMPLATES } from './constants/templates';
 import { useAuth } from './hooks/useAuth';
 import { useResumes } from './hooks/useResumes';
 import { useAi } from './hooks/useAi';
+import { useResumeHistory } from './hooks/useResumeHistory';
 
 // Components
 import Topbar from './components/layout/Topbar';
@@ -20,15 +21,18 @@ import AiModal from './components/modals/AiModal';
 import './App.css';
 
 export default function App() {
-  // Navigation & View States
+  // ─── Navigation & View States ───
   const [activeTab, setActiveTab] = useState('dashboard');
   const [editorSection, setEditorSection] = useState('contact');
 
-  // Status & Notification States
+  // ─── Status & Notification States ───
   const [notice, setNotice] = useState('');
   const [globalError, setGlobalError] = useState('');
   const [busy, setBusy] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  // ─── Inline Editing ───
+  const [isInlineEditing, setIsInlineEditing] = useState(false);
 
   const previewRef = useRef(null);
 
@@ -37,7 +41,7 @@ export default function App() {
     window.setTimeout(() => setNotice(''), 4000);
   };
 
-  // Auth Hook
+  // ─── Auth Hook ───
   const {
     token,
     user,
@@ -56,28 +60,104 @@ export default function App() {
     saveProfile,
   } = useAuth(notify, setGlobalError);
 
-  // Resumes Hook
+  // ─── Resumes Hook ───
   const {
     resumes,
     workspaceReady,
-    draft,
-    setDraft,
+    draft: resumesDraft,
+    setDraft: setResumesDraft,
     hasUnsavedChanges,
     setHasUnsavedChanges,
+    saveStatus,
+    lastSavedTime,
     createResume,
     uploadResume,
     openEditor,
     saveDraft,
     duplicateResume,
     deleteResume,
-    updateDraft,
+    updateDraft: updateResumesDraft,
     updateFormatting,
+    reorderSections,
+    updateSectionTitle,
+    toggleSectionVisibility,
     addItem,
     updateItem,
     removeItem,
+    duplicateItem,
+    moveItem,
+    addBullet,
+    updateBullet,
+    removeBullet,
+    moveBullet,
+    addCustomSection,
+    updateCustomSection,
+    removeCustomSection,
+    addCustomItem,
+    updateCustomItem,
+    removeCustomItem,
   } = useResumes(token, user, notify, setGlobalError, setBusy);
 
-  // AI & ATS Hook
+  // ─── Undo / Redo History ───
+  // useResumes holds the single source of truth `draft` (for autosave, item/section ops).
+  // useResumeHistory tracks snapshots and syncs back into useResumes on undo/redo.
+  const draft = resumesDraft;
+  const prevDraftId = useRef(null);
+  const isApplyingHistoryRef = useRef(false);
+
+  const handleHistoryRestore = useCallback(
+    (restoredDraft) => {
+      if (!restoredDraft) return;
+      isApplyingHistoryRef.current = true;
+      setResumesDraft(restoredDraft);
+      setHasUnsavedChanges(true);
+    },
+    [setResumesDraft, setHasUnsavedChanges]
+  );
+
+  const {
+    setDraft: historySetDraft,
+    setInitialDraft,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useResumeHistory(resumesDraft, handleHistoryRestore);
+
+  // Sync useResumes -> useResumeHistory on edits & resume switches
+  useEffect(() => {
+    const currentId = resumesDraft?.id || null;
+    if (currentId !== prevDraftId.current) {
+      prevDraftId.current = currentId;
+      setInitialDraft(resumesDraft);
+      return;
+    }
+    if (isApplyingHistoryRef.current) {
+      isApplyingHistoryRef.current = false;
+      return;
+    }
+    if (resumesDraft && hasUnsavedChanges) {
+      historySetDraft(resumesDraft);
+    }
+  }, [resumesDraft, hasUnsavedChanges, setInitialDraft, historySetDraft]);
+
+  const updateDraft = useCallback(
+    (field, value) => {
+      updateResumesDraft(field, value);
+    },
+    [updateResumesDraft]
+  );
+
+  // Wrap setResumesDraft for AI so AI edits mark unsaved & trigger autosave + history
+  const setDraftForAi = useCallback(
+    (updater) => {
+      setResumesDraft(updater);
+      setHasUnsavedChanges(true);
+    },
+    [setResumesDraft, setHasUnsavedChanges]
+  );
+
+  // ─── AI Hook ───
   const {
     aiLoading,
     aiModal,
@@ -90,10 +170,12 @@ export default function App() {
     handleAiGenerateSummary,
     applyGeneratedSummary,
     handleAiSuggestSkills,
+    handleAiRewrite,
+    applyRewrittenText,
     runAtsAnalysis,
-  } = useAi(token, draft, setDraft, notify, setGlobalError);
+  } = useAi(token, draft, setDraftForAi, notify, setGlobalError);
 
-  // Skill tags management
+  // ─── Skill tags management ───
   const addSkillTag = (skillName) => {
     if (!skillName || !skillName.trim() || !draft) return;
     const clean = skillName.trim();
@@ -109,10 +191,75 @@ export default function App() {
     setHasUnsavedChanges(true);
   };
 
-  // Navigation handlers
+  // ─── Inline Editing ───
+  const toggleInlineEditing = () => setIsInlineEditing((v) => !v);
+
+  /**
+   * Handle inline update from ResumePreview.
+   * fieldPath can be:
+   *  - 'fullName' | 'email' | 'summary' | ...  (top-level)
+   *  - 'experience[0].role'                      (nested item field)
+   *  - 'experience[0].bullets[1]'               (nested bullet)
+   *  - 'customSections[0].title'
+   *  - 'sectionTitle:experience'                 (section title override)
+   */
+  const handleInlineUpdate = useCallback(
+    (fieldPath, value) => {
+      if (!draft) return;
+
+      // Section title override: 'sectionTitle:experience'
+      if (fieldPath.startsWith('sectionTitle:')) {
+        const key = fieldPath.replace('sectionTitle:', '');
+        updateFormatting('sectionTitles', {
+          ...(draft.formatting?.sectionTitles || {}),
+          [key]: value,
+        });
+        return;
+      }
+
+      // Parse nested paths like 'experience[0].role'
+      const arrayMatch = fieldPath.match(/^(\w+)\[(\d+)\]\.?(.*)$/);
+      if (arrayMatch) {
+        const [, arrKey, idxStr, rest] = arrayMatch;
+        const idx = parseInt(idxStr, 10);
+        const arr = [...(draft[arrKey] || [])];
+
+        if (!rest) {
+          // Plain array element
+          arr[idx] = value;
+          updateDraft(arrKey, arr);
+          return;
+        }
+
+        // Nested bullet: 'experience[0].bullets[1]'
+        const bulletMatch = rest.match(/^bullets\[(\d+)\]$/);
+        if (bulletMatch) {
+          const bIdx = parseInt(bulletMatch[1], 10);
+          const item = { ...arr[idx] };
+          const bullets = [...(item.bullets || [])];
+          bullets[bIdx] = value;
+          arr[idx] = { ...item, bullets };
+          updateDraft(arrKey, arr);
+          return;
+        }
+
+        // Nested item field: 'experience[0].role'
+        arr[idx] = { ...arr[idx], [rest]: value };
+        updateDraft(arrKey, arr);
+        return;
+      }
+
+      // Top-level simple field
+      updateDraft(fieldPath, value);
+    },
+    [draft, updateDraft, updateFormatting]
+  );
+
+  // ─── Navigation Handlers ───
   const handleOpenEditor = async (item) => {
     await openEditor(item);
     setActiveTab('editor');
+    setIsInlineEditing(false);
   };
 
   const handleCreateResume = async (presetKey, customTemplateId) => {
@@ -152,14 +299,13 @@ export default function App() {
     }
   };
 
-  // Document exports
+  // ─── Document Exports ───
   const downloadVisualPdf = async () => {
     const element = previewRef.current;
     if (!element) {
       notify('Preview element not ready. Please try again.');
       return;
     }
-
     setIsExportingPdf(true);
     notify('Rendering visual PDF…');
     try {
@@ -169,6 +315,21 @@ export default function App() {
       setGlobalError(`PDF generation failed: ${err.message}`);
     } finally {
       setIsExportingPdf(false);
+    }
+  };
+
+  const downloadDocx = async () => {
+    if (!draft?.id) {
+      // Save first
+      notify('Saving resume before DOCX export…');
+      await saveDraft();
+    }
+    try {
+      notify('Generating Word document…');
+      await exportDocx(draft?.id, draft?.name || 'Resume', token, API_BASE);
+      notify('Word document downloaded successfully.');
+    } catch (err) {
+      setGlobalError(`DOCX export failed: ${err.message}`);
     }
   };
 
@@ -182,9 +343,9 @@ export default function App() {
     }
   };
 
-  // -----------------------------------------------------------------
+  // ─────────────────────────────────────────────────────────────────────
   // 1. Session Loading Screen
-  // -----------------------------------------------------------------
+  // ─────────────────────────────────────────────────────────────────────
   if (sessionLoading) {
     return (
       <main className="screen-center">
@@ -197,9 +358,9 @@ export default function App() {
     );
   }
 
-  // -----------------------------------------------------------------
-  // 2. Authentication View (Login / Register / Google OAuth)
-  // -----------------------------------------------------------------
+  // ─────────────────────────────────────────────────────────────────────
+  // 2. Authentication View
+  // ─────────────────────────────────────────────────────────────────────
   if (!token) {
     return (
       <>
@@ -222,14 +383,14 @@ export default function App() {
     );
   }
 
-  // -----------------------------------------------------------------
+  // ─────────────────────────────────────────────────────────────────────
   // 3. Authenticated SaaS Workspace
-  // -----------------------------------------------------------------
+  // ─────────────────────────────────────────────────────────────────────
   return (
     <main className="app-shell">
       <NotificationToast notice={notice} error={globalError} />
 
-      {/* Modern SaaS Navigation Bar */}
+      {/* Navigation Bar */}
       <Topbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -264,15 +425,37 @@ export default function App() {
           addItem={addItem}
           updateItem={updateItem}
           removeItem={removeItem}
+          duplicateItem={duplicateItem}
+          moveItem={moveItem}
+          addBullet={addBullet}
+          updateBullet={updateBullet}
+          removeBullet={removeBullet}
+          moveBullet={moveBullet}
           addSkillTag={addSkillTag}
           removeSkillTag={removeSkillTag}
+          reorderSections={reorderSections}
+          updateSectionTitle={updateSectionTitle}
+          toggleSectionVisibility={toggleSectionVisibility}
+          addCustomSection={addCustomSection}
+          updateCustomSection={updateCustomSection}
+          removeCustomSection={removeCustomSection}
+          addCustomItem={addCustomItem}
+          updateCustomItem={updateCustomItem}
+          removeCustomItem={removeCustomItem}
           editorSection={editorSection}
           setEditorSection={setEditorSection}
           hasUnsavedChanges={hasUnsavedChanges}
           saveResume={saveDraft}
           busy={busy}
+          saveStatus={saveStatus}
+          lastSavedTime={lastSavedTime}
+          undo={undo}
+          redo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
           downloadVisualPdf={downloadVisualPdf}
           isExportingPdf={isExportingPdf}
+          downloadDocx={downloadDocx}
           downloadAtsText={downloadAtsText}
           onScanAts={handleScanAts}
           previewRef={previewRef}
@@ -281,6 +464,10 @@ export default function App() {
           onAiGenerateSummary={handleAiGenerateSummary}
           onAiImproveBullet={handleAiImproveBullet}
           onAiSuggestSkills={handleAiSuggestSkills}
+          onAiRewrite={handleAiRewrite}
+          isInlineEditing={isInlineEditing}
+          toggleInlineEditing={toggleInlineEditing}
+          onInlineUpdate={handleInlineUpdate}
         />
       )}
 
@@ -289,7 +476,7 @@ export default function App() {
         <AtsScannerView
           resumes={resumes}
           draft={draft}
-          setDraft={setDraft}
+          setDraft={setResumesDraft}
           emptyResume={emptyResume}
           jdText={jdText}
           setJdText={setJdText}
@@ -312,7 +499,7 @@ export default function App() {
         />
       )}
 
-      {/* TAB 5: SETTINGS & USER PROFILE */}
+      {/* TAB 5: SETTINGS */}
       {activeTab === 'settings' && (
         <SettingsView
           user={user}
@@ -327,6 +514,7 @@ export default function App() {
         onClose={() => setAiModal({ open: false, type: '', data: null })}
         onApplyBullet={applyImprovedBullet}
         onApplySummary={applyGeneratedSummary}
+        onApplyRewrite={applyRewrittenText}
         onAddSkill={(skill) => {
           addSkillTag(skill);
           notify(`Added "${skill}" to skills!`);

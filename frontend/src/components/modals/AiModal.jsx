@@ -1,22 +1,34 @@
 import React from 'react';
 
+const TONE_LABELS = {
+  impactful: '🚀 Impactful',
+  concise: '✂️ Concise',
+  technical: '⚙️ Technical',
+  polish: '✨ Polish',
+};
+
 export default function AiModal({
   aiModal,
   onClose,
   onApplyBullet,
   onApplySummary,
   onAddSkill,
+  onApplyRewrite,
 }) {
   if (!aiModal.open || !aiModal.data) return null;
+
+  const { type, data } = aiModal;
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        {/* ─── HEADER ─── */}
         <div className="modal-header">
           <h3>
-            {aiModal.type === 'bullet' && '✨ Google XYZ / STAR Bullet Optimization'}
-            {aiModal.type === 'summary' && '✨ Grounded Executive Summary'}
-            {aiModal.type === 'skills' && '✨ Suggested In-Demand Skills'}
+            {type === 'bullet' && '✨ Bullet Optimization (STAR / XYZ Formula)'}
+            {type === 'summary' && '✨ AI-Generated Executive Summary'}
+            {type === 'skills' && '✨ Recommended Skills'}
+            {type === 'rewrite' && `✨ AI Rewrite — ${TONE_LABELS[data.tone] || data.tone || 'Polished'}`}
           </h3>
           <button
             className="close-modal-btn"
@@ -28,44 +40,49 @@ export default function AiModal({
           </button>
         </div>
 
+        {/* ─── BODY ─── */}
         <div className="modal-body">
-          {aiModal.type === 'bullet' && (
+
+          {/* ── BULLET type ── */}
+          {type === 'bullet' && (
             <>
               <div className="diff-box">
                 <div className="diff-label">Original:</div>
-                <p className="original-text">{aiModal.data.original}</p>
-                <div className="diff-label">Optimized (STAR / XYZ Formula):</div>
-                <p className="improved-text">{aiModal.data.improved}</p>
+                <p className="original-text">{data.original}</p>
+                <div className="diff-label">Optimized (STAR / XYZ):</div>
+                <p className="improved-text">{data.improved}</p>
               </div>
               <div className="ai-feedback-box">
                 <strong>ATS &amp; Writing Strategy:</strong>
-                <p>{aiModal.data.explanation || aiModal.data.feedback || 'Reframed with strong action verbs and quantified impact.'}</p>
-                <span className="small text-accent">Engine: {aiModal.data.method}</span>
+                <p>{data.explanation || data.feedback || 'Reframed with strong action verbs and quantified impact.'}</p>
+                <span className="small text-accent">Engine: {data.method}</span>
               </div>
             </>
           )}
 
-          {aiModal.type === 'summary' && (
+          {/* ── SUMMARY type ── */}
+          {type === 'summary' && (
             <>
               <div className="summary-preview-box">
-                <p className="improved-text">{aiModal.data.summary}</p>
+                <p className="improved-text">{data.summary}</p>
               </div>
               <div className="ai-feedback-box">
-                <span className="small text-accent">Engine: {aiModal.data.method}</span>
+                <span className="small text-accent">Engine: {data.method}</span>
               </div>
             </>
           )}
 
-          {aiModal.type === 'skills' && (
+          {/* ── SKILLS type ── */}
+          {type === 'skills' && (
             <div className="skills-modal-list">
               <h4>Recommended Hard Skills:</h4>
               <div className="keywords-badge-group">
-                {(aiModal.data.hardSkills || []).map((skill) => (
+                {(data.hardSkills || []).map((skill) => (
                   <button
                     key={skill}
                     type="button"
                     className="kw-chip missing"
-                    onClick={() => onAddSkill(skill)}
+                    onClick={() => onAddSkill && onAddSkill(skill)}
                   >
                     + {skill}
                   </button>
@@ -73,12 +90,12 @@ export default function AiModal({
               </div>
               <h4>Recommended Soft Skills:</h4>
               <div className="keywords-badge-group">
-                {(aiModal.data.softSkills || []).map((skill) => (
+                {(data.softSkills || []).map((skill) => (
                   <button
                     key={skill}
                     type="button"
                     className="kw-chip missing"
-                    onClick={() => onAddSkill(skill)}
+                    onClick={() => onAddSkill && onAddSkill(skill)}
                   >
                     + {skill}
                   </button>
@@ -86,19 +103,61 @@ export default function AiModal({
               </div>
             </div>
           )}
+
+          {/* ── REWRITE type ── */}
+          {type === 'rewrite' && (
+            <>
+              {data.tone && (
+                <div className="rewrite-tone-badge">
+                  Tone: <strong>{TONE_LABELS[data.tone] || data.tone}</strong>
+                </div>
+              )}
+              <div className="diff-box">
+                <div className="diff-label">Original:</div>
+                <p className="original-text">{data.original}</p>
+                <div className="diff-label">Rewritten:</div>
+                <p className="improved-text">{data.rewritten}</p>
+              </div>
+              {data.explanation && (
+                <div className="ai-feedback-box">
+                  <strong>AI Note:</strong>
+                  <p>{data.explanation}</p>
+                  {data.method && (
+                    <span className="small text-accent">Engine: {data.method}</span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
 
+        {/* ─── FOOTER ─── */}
         <div className="modal-footer">
           <button className="button secondary" type="button" onClick={onClose}>
-            {aiModal.type === 'skills' ? 'Done' : 'Cancel'}
+            {type === 'skills' ? 'Done' : 'Cancel'}
           </button>
-          {aiModal.type === 'bullet' && (
+
+          {type === 'bullet' && (
             <button className="button primary" type="button" onClick={onApplyBullet}>
               Apply to Resume
             </button>
           )}
-          {aiModal.type === 'summary' && (
+
+          {type === 'summary' && (
             <button className="button primary" type="button" onClick={onApplySummary}>
+              Apply to Resume
+            </button>
+          )}
+
+          {type === 'rewrite' && (
+            <button
+              className="button primary"
+              type="button"
+              onClick={() => {
+                onApplyRewrite && onApplyRewrite();
+                onClose();
+              }}
+            >
               Apply to Resume
             </button>
           )}

@@ -1,19 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { apiRequest } from '../services/api';
 import { emptyResume, TEMPLATES } from '../constants/templates';
 import { STARTER_PRESETS } from '../constants/starterPresets';
 
+const normalizeResume = (r) => {
+  if (!r) return r;
+  const id = r.id || r._id;
+  return { ...r, id, _id: id };
+};
+
 export function useResumes(token, user, notify, setGlobalError, setBusy) {
   const [resumes, setResumes] = useState([]);
   const [workspaceReady, setWorkspaceReady] = useState(false);
-  const [draft, setDraft] = useState(null);
+  const [draft, setDraftState] = useState(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'unsaved'
+  const [lastSavedTime, setLastSavedTime] = useState(null);
+
+  const autosaveTimerRef = useRef(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  // Wrapped setDraft that also flags unsaved changes
+  const setDraft = useCallback((updater) => {
+    setDraftState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      return next;
+    });
+  }, []);
 
   // Fetch resumes when token changes
   useEffect(() => {
     if (!token) {
       setResumes([]);
-      setDraft(null);
+      setDraftState(null);
       setWorkspaceReady(false);
       return;
     }
@@ -22,7 +42,8 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     apiRequest('/resumes', {}, token)
       .then((data) => {
         if (isMounted) {
-          setResumes(data.resumes || []);
+          const list = (data.resumes || []).map(normalizeResume);
+          setResumes(list);
           setWorkspaceReady(true);
         }
       })
@@ -55,16 +76,23 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
       if (user?.profile?.website && !initialData.website) initialData.website = user.profile.website;
       if (user?.profile?.bio && !initialData.summary) initialData.summary = user.profile.bio;
 
-      const { resume } = await apiRequest('/resumes', {
-        method: 'POST',
-        body: JSON.stringify(initialData),
-      }, token);
+      const { resume } = await apiRequest(
+        '/resumes',
+        {
+          method: 'POST',
+          body: JSON.stringify(initialData),
+        },
+        token
+      );
 
-      setResumes((current) => [resume, ...current]);
-      setDraft({ ...emptyResume, ...resume });
+      const normalized = normalizeResume(resume);
+      setResumes((current) => [normalized, ...current]);
+      setDraftState({ ...emptyResume, ...normalized });
       setHasUnsavedChanges(false);
-      notify(`Created "${resume.name || 'Untitled resume'}"`);
-      return resume;
+      setSaveStatus('saved');
+      setLastSavedTime(new Date());
+      notify(`Created "${normalized.name || 'Untitled resume'}"`);
+      return normalized;
     } catch (err) {
       setGlobalError(err.message);
       return null;
@@ -81,17 +109,23 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
       const formData = new FormData();
       formData.append('resume', file);
 
-      const data = await apiRequest('/resumes/upload', {
-        method: 'POST',
-        body: formData,
-      }, token);
+      const data = await apiRequest(
+        '/resumes/upload',
+        {
+          method: 'POST',
+          body: formData,
+        },
+        token
+      );
 
-      const resume = data.resume;
+      const resume = normalizeResume(data.resume);
       setResumes((current) => [resume, ...current]);
-      setDraft({ ...emptyResume, ...resume });
+      setDraftState({ ...emptyResume, ...resume });
       setHasUnsavedChanges(false);
+      setSaveStatus('saved');
+      setLastSavedTime(new Date());
       notify(`Imported & parsed "${resume.name || 'Resume'}" (${file.name})!`);
-      return data;
+      return { ...data, resume };
     } catch (err) {
       setGlobalError(`Upload failed: ${err.message}`);
       throw err;
@@ -102,12 +136,17 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
 
   // Open in Studio Editor
   const openEditor = async (item) => {
+    const targetId = item?.id || item?._id;
+    if (!targetId) return;
     setBusy(true);
     setGlobalError('');
     try {
-      const { resume } = await apiRequest(`/resumes/${item.id}`, {}, token);
-      setDraft({ ...emptyResume, ...resume });
+      const { resume } = await apiRequest(`/resumes/${targetId}`, {}, token);
+      const normalized = normalizeResume(resume);
+      setDraftState({ ...emptyResume, ...normalized });
       setHasUnsavedChanges(false);
+      setSaveStatus('saved');
+      setLastSavedTime(new Date());
     } catch (err) {
       setGlobalError(`Could not load resume: ${err.message}`);
     } finally {
@@ -116,34 +155,84 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   // Save active draft
-  const saveDraft = async () => {
-    if (!draft?.id) return;
-    setBusy(true);
-    setGlobalError('');
-    try {
-      const { resume } = await apiRequest(`/resumes/${draft.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(draft),
-      }, token);
-      setDraft({ ...emptyResume, ...resume });
-      setResumes((current) => current.map((r) => (r.id === resume.id ? resume : r)));
-      setHasUnsavedChanges(false);
-      notify('All changes saved securely.');
-    } catch (err) {
-      setGlobalError(`Save failed: ${err.message}`);
-    } finally {
-      setBusy(false);
+  const saveDraft = useCallback(
+    async (overrideDraft = null, silent = false) => {
+      const target = overrideDraft || draftRef.current;
+      const draftId = target?.id || target?._id;
+      if (!draftId || !token) return;
+
+      if (!silent) setBusy(true);
+      setSaveStatus('saving');
+      setGlobalError('');
+
+      try {
+        const { resume } = await apiRequest(
+          `/resumes/${draftId}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(target),
+          },
+          token
+        );
+        const normalized = normalizeResume(resume);
+
+        // Keep local draft state updated with saved version
+        setDraftState((prev) => (prev ? { ...prev, ...normalized } : normalized));
+        setResumes((current) =>
+          current.map((r) => ((r.id || r._id) === draftId ? normalized : r))
+        );
+        setHasUnsavedChanges(false);
+        setSaveStatus('saved');
+        setLastSavedTime(new Date());
+
+        if (!silent) {
+          notify('All changes saved securely.');
+        }
+      } catch (err) {
+        setSaveStatus('unsaved');
+        setGlobalError(`Save failed: ${err.message}`);
+      } finally {
+        if (!silent) setBusy(false);
+      }
+    },
+    [token, notify, setGlobalError, setBusy]
+  );
+
+  // Setup 2.5s debounced autosave
+  useEffect(() => {
+    if (!hasUnsavedChanges || !draft?.id || !token) return;
+
+    setSaveStatus('unsaved');
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
     }
-  };
+
+    autosaveTimerRef.current = setTimeout(() => {
+      saveDraft(draft, true);
+    }, 2500);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [draft, hasUnsavedChanges, token, saveDraft]);
 
   // Duplicate resume
   const duplicateResume = async (item) => {
+    const targetId = item?.id || item?._id;
+    if (!targetId) return;
     setBusy(true);
     setGlobalError('');
     try {
-      const { resume } = await apiRequest(`/resumes/${item.id}/duplicate`, { method: 'POST' }, token);
-      setResumes((current) => [resume, ...current]);
-      notify(`Duplicated as "${resume.name}"`);
+      const { resume } = await apiRequest(
+        `/resumes/${targetId}/duplicate`,
+        { method: 'POST' },
+        token
+      );
+      const normalized = normalizeResume(resume);
+      setResumes((current) => [normalized, ...current]);
+      notify(`Duplicated as "${normalized.name}"`);
     } catch (err) {
       setGlobalError(err.message);
     } finally {
@@ -164,8 +253,11 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     try {
       await apiRequest(`/resumes/${targetId}`, { method: 'DELETE' }, token);
       setResumes((current) => current.filter((r) => (r.id || r._id) !== targetId));
-      if (draft && ((draft.id && draft.id === targetId) || (draft._id && draft._id === targetId))) {
-        setDraft(null);
+      if (
+        draft &&
+        ((draft.id && draft.id === targetId) || (draft._id && draft._id === targetId))
+      ) {
+        setDraftState(null);
         setHasUnsavedChanges(false);
       }
       notify(`Successfully deleted "${item.name || 'Resume'}"`);
@@ -179,14 +271,16 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     }
   };
 
-  // Field manipulation helpers
+  // -------------------------------------------------------------
+  // Fine-Grained Field and Section Updates
+  // -------------------------------------------------------------
   const updateDraft = (field, value) => {
-    setDraft((curr) => ({ ...curr, [field]: value }));
+    setDraftState((curr) => ({ ...curr, [field]: value }));
     setHasUnsavedChanges(true);
   };
 
   const updateFormatting = (subfield, value) => {
-    setDraft((curr) => ({
+    setDraftState((curr) => ({
       ...curr,
       formatting: {
         ...(curr.formatting || {}),
@@ -196,10 +290,34 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     setHasUnsavedChanges(true);
   };
 
+  const reorderSections = (newOrder) => {
+    updateFormatting('sectionOrder', newOrder);
+  };
+
+  const updateSectionTitle = (sectionKey, newTitle) => {
+    setDraftState((curr) => {
+      const existingTitles = curr.formatting?.sectionTitles || {};
+      const titlesObj =
+        existingTitles instanceof Map ? Object.fromEntries(existingTitles) : { ...existingTitles };
+      return {
+        ...curr,
+        formatting: {
+          ...(curr.formatting || {}),
+          sectionTitles: {
+            ...titlesObj,
+            [sectionKey]: newTitle,
+          },
+        },
+      };
+    });
+    setHasUnsavedChanges(true);
+  };
+
   const toggleSectionVisibility = (sectionKey) => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const currentVis = curr.formatting?.visibleSections || {};
-      const mapObj = currentVis instanceof Map ? Object.fromEntries(currentVis) : { ...currentVis };
+      const mapObj =
+        currentVis instanceof Map ? Object.fromEntries(currentVis) : { ...currentVis };
       const currentVal = mapObj[sectionKey] !== false;
       return {
         ...curr,
@@ -216,7 +334,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   const addItem = (section, initialItem = {}) => {
-    setDraft((curr) => ({
+    setDraftState((curr) => ({
       ...curr,
       [section]: [...(curr[section] || []), initialItem],
     }));
@@ -224,7 +342,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   const updateItem = (section, index, field, value) => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const arr = [...(curr[section] || [])];
       arr[index] = { ...arr[index], [field]: value };
       return { ...curr, [section]: arr };
@@ -233,7 +351,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   const removeItem = (section, index) => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const arr = [...(curr[section] || [])];
       arr.splice(index, 1);
       return { ...curr, [section]: arr };
@@ -241,8 +359,35 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     setHasUnsavedChanges(true);
   };
 
+  const duplicateItem = (section, index) => {
+    setDraftState((curr) => {
+      const arr = [...(curr[section] || [])];
+      if (!arr[index]) return curr;
+      const copy = JSON.parse(JSON.stringify(arr[index]));
+      if (copy.name) copy.name = `${copy.name} (Copy)`;
+      if (copy.role) copy.role = `${copy.role} (Copy)`;
+      if (copy.degree) copy.degree = `${copy.degree} (Copy)`;
+      arr.splice(index + 1, 0, copy);
+      return { ...curr, [section]: arr };
+    });
+    setHasUnsavedChanges(true);
+    notify('Item duplicated.');
+  };
+
+  const moveItem = (section, fromIndex, toIndex) => {
+    setDraftState((curr) => {
+      const arr = [...(curr[section] || [])];
+      if (toIndex < 0 || toIndex >= arr.length) return curr;
+      const [item] = arr.splice(fromIndex, 1);
+      arr.splice(toIndex, 0, item);
+      return { ...curr, [section]: arr };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  // Bullet manipulation within Experience
   const addBullet = (expIndex, bulletText = '') => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const exps = [...(curr.experience || [])];
       exps[expIndex] = {
         ...exps[expIndex],
@@ -254,7 +399,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   const updateBullet = (expIndex, bulletIndex, text) => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const exps = [...(curr.experience || [])];
       const newBullets = [...(exps[expIndex].bullets || [])];
       newBullets[bulletIndex] = text;
@@ -265,12 +410,143 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
   };
 
   const removeBullet = (expIndex, bulletIndex) => {
-    setDraft((curr) => {
+    setDraftState((curr) => {
       const exps = [...(curr.experience || [])];
       const newBullets = [...(exps[expIndex].bullets || [])];
       newBullets.splice(bulletIndex, 1);
       exps[expIndex] = { ...exps[expIndex], bullets: newBullets };
       return { ...curr, experience: exps };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const moveBullet = (expIndex, fromIndex, toIndex) => {
+    setDraftState((curr) => {
+      const exps = [...(curr.experience || [])];
+      const bullets = [...(exps[expIndex].bullets || [])];
+      if (toIndex < 0 || toIndex >= bullets.length) return curr;
+      const [bullet] = bullets.splice(fromIndex, 1);
+      bullets.splice(toIndex, 0, bullet);
+      exps[expIndex] = { ...exps[expIndex], bullets };
+      return { ...curr, experience: exps };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  // -------------------------------------------------------------
+  // Custom Sections Management
+  // -------------------------------------------------------------
+  const addCustomSection = (title = 'Custom Section') => {
+    const id = `custom_${Date.now()}`;
+    const newSection = {
+      id,
+      title,
+      items: [
+        {
+          title: 'Section Item',
+          subtitle: '',
+          period: '',
+          description: '',
+          bullets: [],
+        },
+      ],
+    };
+
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || []), newSection];
+      const currentOrder = curr.formatting?.sectionOrder || [
+        'summary',
+        'experience',
+        'projects',
+        'education',
+        'skills',
+        'certifications',
+        'achievements',
+      ];
+      return {
+        ...curr,
+        customSections: customs,
+        formatting: {
+          ...(curr.formatting || {}),
+          sectionOrder: [...currentOrder, id],
+        },
+      };
+    });
+    setHasUnsavedChanges(true);
+    notify(`Added section "${title}"`);
+  };
+
+  const updateCustomSection = (index, field, value) => {
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || [])];
+      customs[index] = { ...customs[index], [field]: value };
+      return { ...curr, customSections: customs };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const removeCustomSection = (index) => {
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || [])];
+      const [removed] = customs.splice(index, 1);
+      const currentOrder = (curr.formatting?.sectionOrder || []).filter(
+        (id) => id !== removed?.id
+      );
+      return {
+        ...curr,
+        customSections: customs,
+        formatting: {
+          ...(curr.formatting || {}),
+          sectionOrder: currentOrder,
+        },
+      };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const addCustomItem = (secIndex, initialItem = {}) => {
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || [])];
+      if (!customs[secIndex]) return curr;
+      customs[secIndex] = {
+        ...customs[secIndex],
+        items: [
+          ...(customs[secIndex].items || []),
+          {
+            title: 'New Item',
+            subtitle: '',
+            period: '',
+            description: '',
+            bullets: [],
+            ...initialItem,
+          },
+        ],
+      };
+      return { ...curr, customSections: customs };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const updateCustomItem = (secIndex, itemIndex, field, value) => {
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || [])];
+      if (!customs[secIndex] || !customs[secIndex].items[itemIndex]) return curr;
+      const items = [...customs[secIndex].items];
+      items[itemIndex] = { ...items[itemIndex], [field]: value };
+      customs[secIndex] = { ...customs[secIndex], items };
+      return { ...curr, customSections: customs };
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const removeCustomItem = (secIndex, itemIndex) => {
+    setDraftState((curr) => {
+      const customs = [...(curr.customSections || [])];
+      if (!customs[secIndex]) return curr;
+      const items = [...customs[secIndex].items];
+      items.splice(itemIndex, 1);
+      customs[secIndex] = { ...customs[secIndex], items };
+      return { ...curr, customSections: customs };
     });
     setHasUnsavedChanges(true);
   };
@@ -283,6 +559,8 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     setDraft,
     hasUnsavedChanges,
     setHasUnsavedChanges,
+    saveStatus,
+    lastSavedTime,
     createResume,
     uploadResume,
     openEditor,
@@ -291,12 +569,23 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     deleteResume,
     updateDraft,
     updateFormatting,
+    reorderSections,
+    updateSectionTitle,
     toggleSectionVisibility,
     addItem,
     updateItem,
     removeItem,
+    duplicateItem,
+    moveItem,
     addBullet,
     updateBullet,
     removeBullet,
+    moveBullet,
+    addCustomSection,
+    updateCustomSection,
+    removeCustomSection,
+    addCustomItem,
+    updateCustomItem,
+    removeCustomItem,
   };
 }

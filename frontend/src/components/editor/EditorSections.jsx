@@ -1,5 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { TEMPLATES, TEMPLATE_CATEGORIES } from '../../constants/templates';
+
+const COLOR_PRESETS = [
+  { name: 'Indigo Accent', hex: '#6366f1' },
+  { name: 'Deep Slate', hex: '#1e293b' },
+  { name: 'Corporate Blue', hex: '#2563eb' },
+  { name: 'Cyan Nordic', hex: '#0891b2' },
+  { name: 'Emerald Clean', hex: '#059669' },
+  { name: 'Royal Violet', hex: '#7c3aed' },
+  { name: 'Rose Creative', hex: '#db2777' },
+  { name: 'Warm Amber', hex: '#d97706' },
+  { name: 'Midnight Charcoal', hex: '#18181b' },
+];
+
+const FONT_OPTIONS = [
+  { id: 'Inter', label: 'Inter (Modern Sans)', category: 'Sans-Serif' },
+  { id: 'Outfit', label: 'Outfit (Geometric Clean)', category: 'Sans-Serif' },
+  { id: 'Roboto', label: 'Roboto (Universal ATS)', category: 'Sans-Serif' },
+  { id: 'Poppins', label: 'Poppins (Friendly Contemporary)', category: 'Sans-Serif' },
+  { id: 'Merriweather', label: 'Merriweather (Executive Editorial)', category: 'Serif' },
+  { id: 'Playfair Display', label: 'Playfair Display (Luxury Editorial)', category: 'Serif' },
+  { id: 'JetBrains Mono', label: 'JetBrains Mono (Technical / Code)', category: 'Monospace' },
+];
 
 export default function EditorSections({
   editorSection,
@@ -10,25 +32,103 @@ export default function EditorSections({
   addItem,
   updateItem,
   removeItem,
+  duplicateItem,
+  moveItem,
+  addBullet,
+  updateBullet,
+  removeBullet,
+  moveBullet,
+  reorderSections,
+  updateSectionTitle,
+  toggleSectionVisibility,
+  addCustomSection,
+  updateCustomSection,
+  removeCustomSection,
+  addCustomItem,
+  updateCustomItem,
+  removeCustomItem,
   addSkillTag,
   removeSkillTag,
   aiLoading,
   onAiGenerateSummary,
   onAiImproveBullet,
   onAiSuggestSkills,
+  onAiRewrite,
+  onScanAts,
+  atsAnalysis,
 }) {
+  const [newSkillInput, setNewSkillInput] = useState('');
+  const [newCustomTitle, setNewCustomTitle] = useState('');
+  const [rewriteTone, setRewriteTone] = useState('impactful');
+  const [rewriteInputText, setRewriteInputText] = useState('');
+
+  const formatting = draft?.formatting || {};
+  const visible = formatting.visibleSections || {};
+  const isVisible = (secKey) => {
+    if (visible instanceof Map) return visible.get(secKey) !== false;
+    if (typeof visible === 'object' && visible !== null) return visible[secKey] !== false;
+    return true;
+  };
+
+  const defaultOrder = [
+    'summary',
+    'experience',
+    'projects',
+    'education',
+    'skills',
+    'certifications',
+    'achievements',
+  ];
+  const sectionOrder =
+    Array.isArray(formatting.sectionOrder) && formatting.sectionOrder.length > 0
+      ? formatting.sectionOrder
+      : defaultOrder;
+
+  const sectionTitles = formatting.sectionTitles || {};
+  const getSectionTitle = (secKey, fallback) => {
+    if (sectionTitles instanceof Map && sectionTitles.get(secKey)) {
+      return sectionTitles.get(secKey);
+    }
+    if (typeof sectionTitles === 'object' && sectionTitles !== null && sectionTitles[secKey]) {
+      return sectionTitles[secKey];
+    }
+    return fallback;
+  };
+
+  // Section labels for reorder manager
+  const SECTION_LABELS = {
+    summary: 'Professional Summary',
+    experience: 'Work Experience',
+    projects: 'Key Projects',
+    education: 'Education',
+    skills: 'Core Skills',
+    certifications: 'Certifications',
+    achievements: 'Achievements',
+  };
+
+  const handleMoveSection = (fromIndex, toIndex) => {
+    if (toIndex < 0 || toIndex >= sectionOrder.length) return;
+    const newOrder = [...sectionOrder];
+    const [moved] = newOrder.splice(fromIndex, 1);
+    newOrder.splice(toIndex, 0, moved);
+    reorderSections(newOrder);
+  };
+
   return (
     <div className="editor-panel">
       {/* SECTION NAVIGATION TABS */}
       <div className="section-tabs" role="tablist">
         {[
-          ['contact', 'Contact & Basics'],
-          ['summary', 'Summary'],
-          ['experience', 'Experience'],
-          ['skills', 'Skills'],
-          ['education', 'Education'],
-          ['projects', 'Projects'],
-          ['design', 'Design & Layout'],
+          ['contact', '👤 Contact'],
+          ['summary', '📝 Summary'],
+          ['experience', '💼 Experience'],
+          ['skills', '⚡ Skills'],
+          ['education', '🎓 Education'],
+          ['projects', '🚀 Projects'],
+          ['custom', '✨ Custom'],
+          ['order', '☰ Reorder'],
+          ['design', '🎨 Design'],
+          ['ai-assistant', '🤖 AI Tools'],
         ].map(([secId, label]) => (
           <button
             key={secId}
@@ -43,12 +143,16 @@ export default function EditorSections({
         ))}
       </div>
 
-      {/* SECTION: CONTACT & BASICS */}
+      {/* ========================================================= */}
+      {/* 1. CONTACT & BASICS */}
+      {/* ========================================================= */}
       {editorSection === 'contact' && (
         <div className="editor-section-body">
           <div className="section-title-wrap">
             <h3>Personal &amp; Contact Details</h3>
-            <p className="field-help">Your core contact information formatted for ATS indexing and recruiter outreach.</p>
+            <p className="field-help">
+              Core contact information formatted for ATS indexing and recruiter outreach.
+            </p>
           </div>
           <div className="field-row">
             <label>
@@ -98,7 +202,7 @@ export default function EditorSections({
               />
             </label>
             <label>
-              Portfolio / LinkedIn
+              Portfolio / LinkedIn / GitHub
               <input
                 value={draft.website || ''}
                 onChange={(e) => updateDraft('website', e.target.value)}
@@ -108,7 +212,7 @@ export default function EditorSections({
           </div>
           <div className="field-row">
             <label>
-              Target Role
+              Target Role (ATS Optimization)
               <input
                 value={draft.targetRole || ''}
                 onChange={(e) => updateDraft('targetRole', e.target.value)}
@@ -120,57 +224,79 @@ export default function EditorSections({
               <input
                 value={draft.targetCompany || ''}
                 onChange={(e) => updateDraft('targetCompany', e.target.value)}
-                placeholder="e.g. Stripe, Google, Fast-Growth Startup"
+                placeholder="e.g. Stripe, Google, Startup"
               />
             </label>
           </div>
         </div>
       )}
 
-      {/* SECTION: SUMMARY */}
+      {/* ========================================================= */}
+      {/* 2. SUMMARY */}
+      {/* ========================================================= */}
       {editorSection === 'summary' && (
         <div className="editor-section-body">
           <div className="section-header-row">
             <div>
               <h3>Executive Professional Summary</h3>
-              <p className="field-help">A concise 3-4 sentence overview highlighting your career impact and core strengths.</p>
+              <p className="field-help">
+                A concise 3-4 sentence overview highlighting your career impact and core strengths.
+              </p>
             </div>
-            <button
-              className="button ai-sparkle-btn"
-              type="button"
-              disabled={aiLoading === 'summary'}
-              onClick={onAiGenerateSummary}
-            >
-              {aiLoading === 'summary' ? 'Generating…' : '✨ Generate with AI'}
-            </button>
+            <div className="header-action-group">
+              <button
+                className="button ai-sparkle-btn"
+                type="button"
+                disabled={aiLoading === 'summary'}
+                onClick={onAiGenerateSummary}
+              >
+                {aiLoading === 'summary' ? 'Synthesizing…' : '✨ AI Generate Summary'}
+              </button>
+              <button
+                className="button secondary sm"
+                type="button"
+                onClick={() => {
+                  setRewriteInputText(draft.summary || '');
+                  setEditorSection('ai-assistant');
+                }}
+              >
+                ⚡ Rewrite Tone
+              </button>
+            </div>
           </div>
-          <textarea
-            rows="6"
-            value={draft.summary || ''}
-            onChange={(e) => updateDraft('summary', e.target.value)}
-            placeholder="Write or generate a grounded professional summary..."
-          />
+          <label className="full-width-field">
+            <textarea
+              rows="6"
+              value={draft.summary || ''}
+              onChange={(e) => updateDraft('summary', e.target.value)}
+              placeholder="e.g. Results-driven Software Engineer with 6+ years of experience architecting distributed cloud systems..."
+            />
+          </label>
         </div>
       )}
 
-      {/* SECTION: EXPERIENCE */}
+      {/* ========================================================= */}
+      {/* 3. EXPERIENCE */}
+      {/* ========================================================= */}
       {editorSection === 'experience' && (
         <div className="editor-section-body">
           <div className="section-header-row">
             <div>
-              <h3>Work Experience ({(draft.experience || []).length})</h3>
-              <p className="field-help">Highlight key achievements using metrics and the Google XYZ / STAR formula.</p>
+              <h3>Work Experience</h3>
+              <p className="field-help">
+                Highlight role accomplishments, leadership impact, and quantifiable metrics using the Google XYZ formula.
+              </p>
             </div>
             <button
-              className="button secondary"
+              className="button primary sm"
               type="button"
               onClick={() =>
                 addItem('experience', {
-                  role: '',
-                  company: '',
-                  period: '',
+                  role: 'New Position',
+                  company: 'Company Name',
+                  period: '2023 - Present',
                   summary: '',
-                  bullets: ['Accomplished [X] as measured by [Y] by doing [Z]'],
+                  bullets: ['Spearheaded key initiatives driving 20%+ improvement in delivery velocity.'],
                 })
               }
             >
@@ -178,123 +304,169 @@ export default function EditorSections({
             </button>
           </div>
 
-          {(draft.experience || []).map((item, expIndex) => (
-            <div className="item-editor" key={`exp-${expIndex}`}>
-              <div className="item-editor-header">
-                <strong>
-                  Position {expIndex + 1}: {item.role || 'New Role'}
-                </strong>
-                <button
-                  className="text-button text-danger"
-                  type="button"
-                  onClick={() => removeItem('experience', expIndex)}
-                >
-                  Remove
-                </button>
-              </div>
-
-              <div className="field-row">
-                <label>
-                  Job Title / Role
-                  <input
-                    value={item.role || ''}
-                    onChange={(e) => updateItem('experience', expIndex, 'role', e.target.value)}
-                    placeholder="Senior Software Engineer"
-                  />
-                </label>
-                <label>
-                  Company / Organization
-                  <input
-                    value={item.company || ''}
-                    onChange={(e) => updateItem('experience', expIndex, 'company', e.target.value)}
-                    placeholder="Tech Corp"
-                  />
-                </label>
-              </div>
-              <label>
-                Employment Dates
-                <input
-                  value={item.period || ''}
-                  onChange={(e) => updateItem('experience', expIndex, 'period', e.target.value)}
-                  placeholder="2021 — Present"
-                />
-              </label>
-              <label>
-                Scope Overview (optional)
-                <textarea
-                  rows="2"
-                  value={item.summary || ''}
-                  onChange={(e) => updateItem('experience', expIndex, 'summary', e.target.value)}
-                  placeholder="High-level description of team and responsibilities..."
-                />
-              </label>
-
-              <div className="bullets-section">
-                <div className="bullets-header">
-                  <label>Achievement Bullets (STAR Formula)</label>
-                  <button
-                    className="text-button text-accent"
-                    type="button"
-                    onClick={() => {
-                      const newBullets = [...(item.bullets || []), ''];
-                      updateItem('experience', expIndex, 'bullets', newBullets);
-                    }}
-                  >
-                    + Add Bullet
-                  </button>
+          <div className="items-accordion-list">
+            {(draft.experience || []).map((job, expIdx) => (
+              <div key={job.id || expIdx} className="item-card">
+                <div className="item-card-header">
+                  <div className="item-card-title">
+                    <span className="item-index-badge">{expIdx + 1}</span>
+                    <strong>{job.role || 'Untitled Role'}</strong>
+                    <span className="muted"> at {job.company || 'Company'}</span>
+                  </div>
+                  <div className="item-card-controls">
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Up"
+                      disabled={expIdx === 0}
+                      onClick={() => moveItem('experience', expIdx, expIdx - 1)}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Down"
+                      disabled={expIdx === (draft.experience || []).length - 1}
+                      onClick={() => moveItem('experience', expIdx, expIdx + 1)}
+                    >
+                      ▼
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Duplicate Role"
+                      onClick={() => duplicateItem('experience', expIdx)}
+                    >
+                      📋
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm danger"
+                      title="Remove Role"
+                      onClick={() => removeItem('experience', expIdx)}
+                    >
+                      🗑
+                    </button>
+                  </div>
                 </div>
 
-                {(item.bullets || []).map((bullet, bulletIndex) => (
-                  <div className="bullet-row" key={`bullet-${expIndex}-${bulletIndex}`}>
-                    <textarea
-                      rows="2"
-                      value={bullet}
-                      placeholder="Accomplished [X], as measured by [Y], by doing [Z]..."
-                      onChange={(e) => {
-                        const newBullets = [...item.bullets];
-                        newBullets[bulletIndex] = e.target.value;
-                        updateItem('experience', expIndex, 'bullets', newBullets);
-                      }}
+                <div className="field-row">
+                  <label>
+                    Role / Title
+                    <input
+                      value={job.role || ''}
+                      onChange={(e) => updateItem('experience', expIdx, 'role', e.target.value)}
+                      placeholder="e.g. Senior Frontend Engineer"
                     />
-                    <div className="bullet-actions">
-                      <button
-                        className="button ai-sparkle-btn small-btn"
-                        type="button"
-                        title="Polish with Google XYZ / STAR formula"
-                        disabled={aiLoading === `bullet-${expIndex}-${bulletIndex}`}
-                        onClick={() =>
-                          onAiImproveBullet(expIndex, bulletIndex, bullet, item.role, item.company)
-                        }
-                      >
-                        {aiLoading === `bullet-${expIndex}-${bulletIndex}` ? 'Polishing…' : '✨ Polish'}
-                      </button>
-                      <button
-                        className="text-button text-muted"
-                        type="button"
-                        title="Remove bullet"
-                        onClick={() => {
-                          const newBullets = item.bullets.filter((_, bIdx) => bIdx !== bulletIndex);
-                          updateItem('experience', expIndex, 'bullets', newBullets);
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
+                  </label>
+                  <label>
+                    Company Name
+                    <input
+                      value={job.company || ''}
+                      onChange={(e) => updateItem('experience', expIdx, 'company', e.target.value)}
+                      placeholder="e.g. Netflix, Stripe"
+                    />
+                  </label>
+                  <label>
+                    Period / Dates
+                    <input
+                      value={job.period || ''}
+                      onChange={(e) => updateItem('experience', expIdx, 'period', e.target.value)}
+                      placeholder="e.g. Jan 2022 - Present"
+                    />
+                  </label>
+                </div>
+
+                <label className="full-width-field mt-2">
+                  Role Scope / Overview (Optional)
+                  <input
+                    value={job.summary || ''}
+                    onChange={(e) => updateItem('experience', expIdx, 'summary', e.target.value)}
+                    placeholder="Short 1-sentence overview of team and responsibilities..."
+                  />
+                </label>
+
+                {/* Bullets List */}
+                <div className="bullets-subgroup mt-3">
+                  <div className="bullets-subgroup-header">
+                    <span className="small bold">Accomplishment Bullets (Google STAR / XYZ):</span>
+                    <button
+                      type="button"
+                      className="text-button small-btn"
+                      onClick={() => addBullet(expIdx, 'Delivered scalable features accelerating product velocity.')}
+                    >
+                      + Add Bullet
+                    </button>
                   </div>
-                ))}
+
+                  {(job.bullets || []).map((bullet, bIdx) => (
+                    <div key={bIdx} className="bullet-input-row">
+                      <span className="bullet-dot">•</span>
+                      <textarea
+                        rows="2"
+                        className="bullet-textarea"
+                        value={bullet}
+                        onChange={(e) => updateBullet(expIdx, bIdx, e.target.value)}
+                        placeholder="Accomplished [X], as measured by [Y], by doing [Z]..."
+                      />
+                      <div className="bullet-actions">
+                        <button
+                          type="button"
+                          className="button quiet small-btn ai-opt-btn"
+                          disabled={aiLoading === `bullet-${expIdx}-${bIdx}`}
+                          title="Optimize with Google XYZ formula"
+                          onClick={() => onAiImproveBullet(expIdx, bIdx, bullet, job.role, job.company)}
+                        >
+                          {aiLoading === `bullet-${expIdx}-${bIdx}` ? '…' : '✨ AI'}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn-sm"
+                          disabled={bIdx === 0}
+                          title="Move bullet up"
+                          onClick={() => moveBullet(expIdx, bIdx, bIdx - 1)}
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn-sm"
+                          disabled={bIdx === (job.bullets || []).length - 1}
+                          title="Move bullet down"
+                          onClick={() => moveBullet(expIdx, bIdx, bIdx + 1)}
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn-sm danger"
+                          title="Remove bullet"
+                          onClick={() => removeBullet(expIdx, bIdx)}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 
-      {/* SECTION: SKILLS */}
+      {/* ========================================================= */}
+      {/* 4. SKILLS */}
+      {/* ========================================================= */}
       {editorSection === 'skills' && (
         <div className="editor-section-body">
           <div className="section-header-row">
             <div>
-              <h3>Core Technical &amp; Soft Skills</h3>
-              <p className="field-help">Add high-frequency keywords that match your target job description.</p>
+              <h3>Core Skills &amp; Competencies</h3>
+              <p className="field-help">
+                Add relevant technical languages, frameworks, developer tools, and soft leadership skills.
+              </p>
             </div>
             <button
               className="button ai-sparkle-btn"
@@ -302,266 +474,684 @@ export default function EditorSections({
               disabled={aiLoading === 'skills'}
               onClick={onAiSuggestSkills}
             >
-              {aiLoading === 'skills' ? 'Searching…' : '✨ Suggest In-Demand Skills'}
+              {aiLoading === 'skills' ? 'Analyzing…' : '✨ Suggest In-Demand Skills'}
             </button>
           </div>
 
-          <div className="skill-tags-container">
-            {(draft.skills || []).map((skill, sIdx) => (
-              <span className="skill-chip" key={sIdx}>
-                {skill}
-                <button type="button" onClick={() => removeSkillTag(sIdx)} aria-label={`Remove ${skill}`}>
+          <div className="skills-input-row">
+            <input
+              value={newSkillInput}
+              onChange={(e) => setNewSkillInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addSkillTag(newSkillInput);
+                  setNewSkillInput('');
+                }
+              }}
+              placeholder="Type a skill and press Enter (e.g. React, TypeScript, AWS, System Design)..."
+            />
+            <button
+              className="button primary sm"
+              type="button"
+              onClick={() => {
+                addSkillTag(newSkillInput);
+                setNewSkillInput('');
+              }}
+            >
+              Add Skill
+            </button>
+          </div>
+
+          <div className="skills-chip-container mt-3">
+            {(draft.skills || []).map((skill, idx) => (
+              <span key={idx} className="skill-chip">
+                <span>{skill}</span>
+                <button
+                  type="button"
+                  className="remove-chip-btn"
+                  onClick={() => removeSkillTag(idx)}
+                  title={`Remove ${skill}`}
+                >
                   ✕
                 </button>
               </span>
             ))}
           </div>
-
-          <div className="add-skill-bar">
-            <input
-              id="skill-input"
-              placeholder="Type a skill (e.g. TypeScript, Docker, System Design) and press Enter"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addSkillTag(e.currentTarget.value);
-                  e.currentTarget.value = '';
-                }
-              }}
-            />
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() => {
-                const input = document.getElementById('skill-input');
-                if (input) {
-                  addSkillTag(input.value);
-                  input.value = '';
-                }
-              }}
-            >
-              Add
-            </button>
-          </div>
         </div>
       )}
 
-      {/* SECTION: EDUCATION */}
+      {/* ========================================================= */}
+      {/* 5. EDUCATION */}
+      {/* ========================================================= */}
       {editorSection === 'education' && (
         <div className="editor-section-body">
           <div className="section-header-row">
             <div>
               <h3>Education &amp; Credentials</h3>
-              <p className="field-help">List degrees, institutions, graduation dates, and academic honors.</p>
+              <p className="field-help">Degrees, university details, honors, and relevant coursework.</p>
             </div>
             <button
-              className="button secondary"
+              className="button primary sm"
               type="button"
               onClick={() =>
-                addItem('education', { school: '', degree: '', period: '', details: '' })
+                addItem('education', {
+                  school: 'University Name',
+                  degree: 'Bachelor of Science in Computer Science',
+                  period: '2018 - 2022',
+                  details: 'GPA 3.8 / 4.0, Dean’s Honor List',
+                })
               }
             >
               + Add Education
             </button>
           </div>
 
-          {(draft.education || []).map((item, index) => (
-            <div className="item-editor" key={`edu-${index}`}>
-              <div className="item-editor-header">
-                <strong>Institution {index + 1}: {item.school || 'New Institution'}</strong>
-                <button
-                  className="text-button text-danger"
-                  type="button"
-                  onClick={() => removeItem('education', index)}
-                >
-                  Remove
-                </button>
-              </div>
-              <div className="field-row">
-                <label>
-                  School / University
+          <div className="items-accordion-list">
+            {(draft.education || []).map((edu, idx) => (
+              <div key={idx} className="item-card">
+                <div className="item-card-header">
+                  <div className="item-card-title">
+                    <span className="item-index-badge">{idx + 1}</span>
+                    <strong>{edu.degree || 'Degree'}</strong>
+                    <span className="muted"> at {edu.school || 'School'}</span>
+                  </div>
+                  <div className="item-card-controls">
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Up"
+                      disabled={idx === 0}
+                      onClick={() => moveItem('education', idx, idx - 1)}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Down"
+                      disabled={idx === (draft.education || []).length - 1}
+                      onClick={() => moveItem('education', idx, idx + 1)}
+                    >
+                      ▼
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Duplicate"
+                      onClick={() => duplicateItem('education', idx)}
+                    >
+                      📋
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm danger"
+                      title="Remove"
+                      onClick={() => removeItem('education', idx)}
+                    >
+                      🗑
+                    </button>
+                  </div>
+                </div>
+
+                <div className="field-row">
+                  <label>
+                    Degree &amp; Major
+                    <input
+                      value={edu.degree || ''}
+                      onChange={(e) => updateItem('education', idx, 'degree', e.target.value)}
+                      placeholder="e.g. B.S. in Computer Science"
+                    />
+                  </label>
+                  <label>
+                    Institution / University
+                    <input
+                      value={edu.school || ''}
+                      onChange={(e) => updateItem('education', idx, 'school', e.target.value)}
+                      placeholder="e.g. University of California, Berkeley"
+                    />
+                  </label>
+                  <label>
+                    Graduation Period
+                    <input
+                      value={edu.period || ''}
+                      onChange={(e) => updateItem('education', idx, 'period', e.target.value)}
+                      placeholder="e.g. 2018 - 2022"
+                    />
+                  </label>
+                </div>
+
+                <label className="full-width-field mt-2">
+                  Honors, GPA &amp; Key Coursework
                   <input
-                    value={item.school || ''}
-                    onChange={(e) => updateItem('education', index, 'school', e.target.value)}
-                    placeholder="University Name"
+                    value={edu.details || ''}
+                    onChange={(e) => updateItem('education', idx, 'details', e.target.value)}
+                    placeholder="e.g. Magna Cum Laude, Data Structures, Distributed Systems..."
                   />
                 </label>
-                <label>
-                  Degree / Major
-                  <input
-                    value={item.degree || ''}
-                    onChange={(e) => updateItem('education', index, 'degree', e.target.value)}
-                    placeholder="B.S. in Computer Science"
-                  />
-                </label>
               </div>
-              <label>
-                Years / Graduation
-                <input
-                  value={item.period || ''}
-                  onChange={(e) => updateItem('education', index, 'period', e.target.value)}
-                  placeholder="2017 — 2021"
-                />
-              </label>
-              <label>
-                Honors &amp; Details
-                <textarea
-                  rows="2"
-                  value={item.details || ''}
-                  onChange={(e) => updateItem('education', index, 'details', e.target.value)}
-                  placeholder="Dean's List, relevant coursework..."
-                />
-              </label>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 
-      {/* SECTION: PROJECTS */}
+      {/* ========================================================= */}
+      {/* 6. PROJECTS */}
+      {/* ========================================================= */}
       {editorSection === 'projects' && (
         <div className="editor-section-body">
           <div className="section-header-row">
             <div>
-              <h3>Featured Projects</h3>
-              <p className="field-help">Highlight relevant technical, leadership, or open-source initiatives.</p>
+              <h3>Key Projects</h3>
+              <p className="field-help">Open source, capstone, enterprise applications, or side projects.</p>
             </div>
             <button
-              className="button secondary"
+              className="button primary sm"
               type="button"
               onClick={() =>
-                addItem('projects', { name: '', description: '', impact: '' })
+                addItem('projects', {
+                  name: 'Project Name',
+                  impact: 'React, Node, AWS | 10k+ users',
+                  description: 'Engineered an end-to-end full stack platform with automated CI/CD and sub-100ms latency.',
+                })
               }
             >
               + Add Project
             </button>
           </div>
 
-          {(draft.projects || []).map((item, index) => (
-            <div className="item-editor" key={`proj-${index}`}>
-              <div className="item-editor-header">
-                <strong>Project {index + 1}: {item.name || 'New Project'}</strong>
-                <button
-                  className="text-button text-danger"
-                  type="button"
-                  onClick={() => removeItem('projects', index)}
-                >
-                  Remove
-                </button>
+          <div className="items-accordion-list">
+            {(draft.projects || []).map((proj, idx) => (
+              <div key={idx} className="item-card">
+                <div className="item-card-header">
+                  <div className="item-card-title">
+                    <span className="item-index-badge">{idx + 1}</span>
+                    <strong>{proj.name || 'Project'}</strong>
+                    {proj.impact && <span className="item-impact-badge">{proj.impact}</span>}
+                  </div>
+                  <div className="item-card-controls">
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Up"
+                      disabled={idx === 0}
+                      onClick={() => moveItem('projects', idx, idx - 1)}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Move Down"
+                      disabled={idx === (draft.projects || []).length - 1}
+                      onClick={() => moveItem('projects', idx, idx + 1)}
+                    >
+                      ▼
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      title="Duplicate"
+                      onClick={() => duplicateItem('projects', idx)}
+                    >
+                      📋
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm danger"
+                      title="Remove"
+                      onClick={() => removeItem('projects', idx)}
+                    >
+                      🗑
+                    </button>
+                  </div>
+                </div>
+
+                <div className="field-row">
+                  <label>
+                    Project Title
+                    <input
+                      value={proj.name || ''}
+                      onChange={(e) => updateItem('projects', idx, 'name', e.target.value)}
+                      placeholder="e.g. Distributed Task Queue"
+                    />
+                  </label>
+                  <label>
+                    Tech Stack &amp; Key Impact
+                    <input
+                      value={proj.impact || ''}
+                      onChange={(e) => updateItem('projects', idx, 'impact', e.target.value)}
+                      placeholder="e.g. Golang, Redis | 50k RPS"
+                    />
+                  </label>
+                </div>
+
+                <label className="full-width-field mt-2">
+                  Project Description &amp; Metrics
+                  <textarea
+                    rows="3"
+                    value={proj.description || ''}
+                    onChange={(e) => updateItem('projects', idx, 'description', e.target.value)}
+                    placeholder="Describe problem solved, architecture, and quantifiable outcomes..."
+                  />
+                </label>
               </div>
-              <label>
-                Project Name
-                <input
-                  value={item.name || ''}
-                  onChange={(e) => updateItem('projects', index, 'name', e.target.value)}
-                  placeholder="Open Source Distributed Scheduler"
-                />
-              </label>
-              <label>
-                Description &amp; Tech Stack
-                <textarea
-                  rows="2"
-                  value={item.description || ''}
-                  onChange={(e) => updateItem('projects', index, 'description', e.target.value)}
-                  placeholder="Engineered high throughput job runner in Go & Redis..."
-                />
-              </label>
-              <label>
-                Measurable Impact / Metric
-                <input
-                  value={item.impact || ''}
-                  onChange={(e) => updateItem('projects', index, 'impact', e.target.value)}
-                  placeholder="50K+ Monthly Downloads"
-                />
-              </label>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 
-      {/* SECTION: DESIGN & LAYOUT */}
+      {/* ========================================================= */}
+      {/* 7. CUSTOM SECTIONS */}
+      {/* ========================================================= */}
+      {editorSection === 'custom' && (
+        <div className="editor-section-body">
+          <div className="section-header-row">
+            <div>
+              <h3>Custom Sections</h3>
+              <p className="field-help">
+                Create specialized sections like Publications, Volunteer Work, Languages, or Patents.
+              </p>
+            </div>
+            <div className="custom-add-bar">
+              <input
+                value={newCustomTitle}
+                onChange={(e) => setNewCustomTitle(e.target.value)}
+                placeholder="e.g. Publications, Volunteer Work..."
+                style={{ width: '220px' }}
+              />
+              <button
+                className="button primary sm"
+                type="button"
+                onClick={() => {
+                  if (newCustomTitle.trim()) {
+                    addCustomSection(newCustomTitle.trim());
+                    setNewCustomTitle('');
+                  }
+                }}
+              >
+                + Create Section
+              </button>
+            </div>
+          </div>
+
+          {(draft.customSections || []).length === 0 ? (
+            <div className="empty-custom-banner">
+              <p className="muted">
+                No custom sections created yet. Add one above to showcase specialized achievements, speaking engagements, or volunteer experience.
+              </p>
+            </div>
+          ) : (
+            <div className="custom-sections-stack">
+              {(draft.customSections || []).map((sec, secIdx) => (
+                <div key={sec.id || secIdx} className="custom-section-box">
+                  <div className="custom-section-header">
+                    <input
+                      className="custom-title-input"
+                      value={sec.title || ''}
+                      onChange={(e) => updateCustomSection(secIdx, 'title', e.target.value)}
+                    />
+                    <div className="custom-section-btns">
+                      <button
+                        className="button quiet sm"
+                        type="button"
+                        onClick={() => addCustomItem(secIdx)}
+                      >
+                        + Add Item
+                      </button>
+                      <button
+                        className="icon-btn-sm danger"
+                        type="button"
+                        title="Delete entire custom section"
+                        onClick={() => removeCustomSection(secIdx)}
+                      >
+                        🗑
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="custom-items-stack mt-2">
+                    {(sec.items || []).map((item, itemIdx) => (
+                      <div key={itemIdx} className="custom-item-card">
+                        <div className="field-row">
+                          <label>
+                            Title
+                            <input
+                              value={item.title || ''}
+                              onChange={(e) =>
+                                updateCustomItem(secIdx, itemIdx, 'title', e.target.value)
+                              }
+                              placeholder="Title / Project / Role"
+                            />
+                          </label>
+                          <label>
+                            Subtitle / Org
+                            <input
+                              value={item.subtitle || ''}
+                              onChange={(e) =>
+                                updateCustomItem(secIdx, itemIdx, 'subtitle', e.target.value)
+                              }
+                              placeholder="Organization / Context"
+                            />
+                          </label>
+                          <label>
+                            Dates
+                            <input
+                              value={item.period || ''}
+                              onChange={(e) =>
+                                updateCustomItem(secIdx, itemIdx, 'period', e.target.value)
+                              }
+                              placeholder="e.g. 2024"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="icon-btn-sm danger mt-4"
+                            title="Remove item"
+                            onClick={() => removeCustomItem(secIdx, itemIdx)}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <label className="full-width-field mt-1">
+                          Description
+                          <textarea
+                            rows="2"
+                            value={item.description || ''}
+                            onChange={(e) =>
+                              updateCustomItem(secIdx, itemIdx, 'description', e.target.value)
+                            }
+                            placeholder="Details or URL..."
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 8. SECTIONS & LAYOUT REORDERING (FlowCV-like) */}
+      {/* ========================================================= */}
+      {editorSection === 'order' && (
+        <div className="editor-section-body">
+          <div className="section-title-wrap">
+            <h3>Drag &amp; Reorder Resume Sections</h3>
+            <p className="field-help">
+              Reorder your resume sections to tailor hierarchy for recruiters and ATS scanners. Customize section headers or toggle visibility with one click.
+            </p>
+          </div>
+
+          <div className="reorder-sections-list">
+            {sectionOrder.map((secKey, idx) => {
+              const isCustom = secKey.startsWith('custom_');
+              const customSec = isCustom
+                ? (draft.customSections || []).find((s) => s.id === secKey)
+                : null;
+              const displayName = isCustom
+                ? customSec?.title || 'Custom Section'
+                : getSectionTitle(secKey, SECTION_LABELS[secKey] || secKey);
+              const visibleState = isVisible(secKey);
+
+              return (
+                <div key={secKey} className={`reorder-row ${!visibleState ? 'hidden-row' : ''}`}>
+                  <div className="reorder-left">
+                    <span className="drag-handle" title="Section item">
+                      ⋮⋮
+                    </span>
+                    <span className="reorder-index">{idx + 1}</span>
+                    <input
+                      className="section-rename-input"
+                      value={displayName}
+                      onChange={(e) => {
+                        if (isCustom && customSec) {
+                          const cIdx = (draft.customSections || []).findIndex(
+                            (s) => s.id === secKey
+                          );
+                          if (cIdx >= 0) updateCustomSection(cIdx, 'title', e.target.value);
+                        } else {
+                          updateSectionTitle(secKey, e.target.value);
+                        }
+                      }}
+                      title="Click to rename this section header"
+                    />
+                  </div>
+
+                  <div className="reorder-actions">
+                    <button
+                      type="button"
+                      className={`visibility-toggle-btn ${visibleState ? 'visible' : 'hidden'}`}
+                      onClick={() => toggleSectionVisibility(secKey)}
+                      title={visibleState ? 'Hide section from resume' : 'Show section on resume'}
+                    >
+                      {visibleState ? '👁 Shown' : '👁‍🗨 Hidden'}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      disabled={idx === 0}
+                      onClick={() => handleMoveSection(idx, idx - 1)}
+                      title="Move Up"
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      disabled={idx === sectionOrder.length - 1}
+                      onClick={() => handleMoveSection(idx, idx + 1)}
+                      title="Move Down"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 9. DESIGN & LAYOUT (FlowCV Styling Suite) */}
+      {/* ========================================================= */}
       {editorSection === 'design' && (
         <div className="editor-section-body">
           <div className="section-title-wrap">
-            <h3>Template &amp; Visual Styling</h3>
-            <p className="field-help">Fine-tune visual aesthetics, typography, palette, and page density.</p>
+            <h3>Visual Design &amp; Layout Controls</h3>
+            <p className="field-help">
+              Tailor fonts, colors, spacing density, and margins to fit your career narrative cleanly onto the page.
+            </p>
           </div>
 
-          <label>
-            Template Layout
-            <select
-              value={draft.templateId || 'modern'}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                updateDraft('templateId', nextId);
-                const selectedTmpl = TEMPLATES.find((t) => t.id === nextId);
-                if (selectedTmpl?.accent) {
-                  updateFormatting('accentColor', selectedTmpl.accent);
-                }
-                if (selectedTmpl?.font) {
-                  updateFormatting('fontFamily', selectedTmpl.font);
-                }
-              }}
-            >
-              {TEMPLATE_CATEGORIES.filter((c) => c !== 'All').map((category) => {
-                const categoryTemplates = TEMPLATES.filter((t) => t.category === category);
-                if (!categoryTemplates.length) return null;
-                return (
-                  <optgroup key={category} label={`— ${category.toUpperCase()} —`}>
-                    {categoryTemplates.map((tmpl) => (
-                      <option key={tmpl.id} value={tmpl.id}>
-                        {tmpl.name} ({tmpl.tag})
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </select>
-          </label>
+          {/* Color Palette */}
+          <div className="design-control-card">
+            <h4>Accent Color</h4>
+            <p className="small muted">Sets heading borders, initials, tags, and visual accents.</p>
+            <div className="color-swatches-grid">
+              {COLOR_PRESETS.map((color) => (
+                <button
+                  key={color.hex}
+                  type="button"
+                  className={`color-swatch-btn ${
+                    formatting.accentColor === color.hex ? 'selected' : ''
+                  }`}
+                  style={{ backgroundColor: color.hex }}
+                  onClick={() => updateFormatting('accentColor', color.hex)}
+                  title={`${color.name} (${color.hex})`}
+                />
+              ))}
+            </div>
+            <div className="custom-hex-row mt-2">
+              <span className="small">Custom Hex:</span>
+              <input
+                type="color"
+                className="color-picker-input"
+                value={formatting.accentColor || '#6366f1'}
+                onChange={(e) => updateFormatting('accentColor', e.target.value)}
+              />
+              <input
+                type="text"
+                className="hex-text-input"
+                value={formatting.accentColor || '#6366f1'}
+                onChange={(e) => updateFormatting('accentColor', e.target.value)}
+              />
+            </div>
+          </div>
 
-          <div className="field-row">
-            <label>
-              Accent Color
-              <div className="color-palette-row">
-                {['#6366f1', '#2563eb', '#0f766e', '#ea580c', '#0f172a', '#dc2626', '#7c3aed'].map(
-                  (color) => (
+          {/* Typography */}
+          <div className="design-control-card mt-3">
+            <h4>Typography Font Family</h4>
+            <div className="font-options-grid">
+              {FONT_OPTIONS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`font-choice-card ${
+                    formatting.fontFamily === f.id ? 'active' : ''
+                  }`}
+                  onClick={() => updateFormatting('fontFamily', f.id)}
+                >
+                  <span className="font-name" style={{ fontFamily: f.id }}>
+                    {f.label}
+                  </span>
+                  <span className="font-cat">{f.category}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Scale & Margins */}
+          <div className="design-control-card mt-3">
+            <h4>Dimensions &amp; Spacing Density</h4>
+            <div className="dimension-controls-row">
+              <div className="dimension-field">
+                <span className="small bold">Font Size Scale:</span>
+                <div className="segmented-control">
+                  {['small', 'normal', 'large'].map((sz) => (
                     <button
-                      key={color}
+                      key={sz}
                       type="button"
-                      className={`color-swatch ${(draft.formatting?.accentColor || '#6366f1') === color ? 'active' : ''}`}
-                      style={{ backgroundColor: color }}
-                      onClick={() => updateFormatting('accentColor', color)}
-                      aria-label={`Select accent color ${color}`}
-                    />
-                  )
-                )}
+                      className={`segment-btn ${
+                        (formatting.fontSize || 'normal') === sz ? 'active' : ''
+                      }`}
+                      onClick={() => updateFormatting('fontSize', sz)}
+                    >
+                      {sz.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </label>
 
-            <label>
-              Font Family
-              <select
-                value={draft.formatting?.fontFamily || 'Inter'}
-                onChange={(e) => updateFormatting('fontFamily', e.target.value)}
-              >
-                <option value="Inter">Inter (Clean Modern Sans)</option>
-                <option value="Outfit">Outfit (Geometric Tech)</option>
-                <option value="Merriweather">Merriweather (Classic Editorial Serif)</option>
-                <option value="JetBrains Mono">JetBrains Mono (Developer Monospace)</option>
-              </select>
-            </label>
+              <div className="dimension-field">
+                <span className="small bold">Page Margins:</span>
+                <div className="segmented-control">
+                  {['compact', 'normal', 'spacious'].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`segment-btn ${
+                        (formatting.margins || 'normal') === m ? 'active' : ''
+                      }`}
+                      onClick={() => updateFormatting('margins', m)}
+                    >
+                      {m.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="dimension-field">
+                <span className="small bold">Line Height:</span>
+                <div className="segmented-control">
+                  {['compact', 'normal', 'relaxed'].map((lh) => (
+                    <button
+                      key={lh}
+                      type="button"
+                      className={`segment-btn ${
+                        (formatting.lineHeight || 'normal') === lh ? 'active' : ''
+                      }`}
+                      onClick={() => updateFormatting('lineHeight', lh)}
+                    >
+                      {lh.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 10. AI ASSISTANT & TONE REWRITER */}
+      {/* ========================================================= */}
+      {editorSection === 'ai-assistant' && (
+        <div className="editor-section-body">
+          <div className="section-title-wrap">
+            <h3>AI Writing Studio &amp; Tone Refinement</h3>
+            <p className="field-help">
+              Rewrite, polish, or elevate any section of your resume with certified executive phrasing and ATS keyword density.
+            </p>
           </div>
 
-          <label>
-            Content Spacing Density
-            <select
-              value={draft.formatting?.spacing || 'normal'}
-              onChange={(e) => updateFormatting('spacing', e.target.value)}
-            >
-              <option value="compact">Compact (Fit maximum content onto 1 page)</option>
-              <option value="normal">Normal (Balanced ATS readability)</option>
-              <option value="relaxed">Relaxed (Spacious executive feel)</option>
-            </select>
-          </label>
+          <div className="ai-tone-card">
+            <h4>Select AI Optimization Goal:</h4>
+            <div className="tone-selector-grid">
+              {[
+                ['impactful', '🚀 Impact & Leadership', 'Executive power verbs, business outcomes & quantified metrics.'],
+                ['concise', '✂️ Tight & Concise', 'Eliminates filler words and passive voice; reduces fluff by 20%.'],
+                ['technical', '⚙️ Technical Rigor', 'Focuses on systems architecture, stack depth, and engineering precision.'],
+                ['polish', '✍️ Grammar & Polish', 'Flawless syntax, elevated vocabulary, and professional cadence.'],
+              ].map(([tKey, title, desc]) => (
+                <button
+                  key={tKey}
+                  type="button"
+                  className={`tone-card ${rewriteTone === tKey ? 'active' : ''}`}
+                  onClick={() => setRewriteTone(tKey)}
+                >
+                  <strong>{title}</strong>
+                  <p className="small muted">{desc}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3">
+              <label>
+                Text to Transform:
+                <textarea
+                  rows="4"
+                  value={rewriteInputText}
+                  onChange={(e) => setRewriteInputText(e.target.value)}
+                  placeholder="Paste any bullet, summary sentence, or paragraph you wish to transform..."
+                />
+              </label>
+
+              <div className="tone-actions mt-2">
+                <button
+                  className="button quiet small-btn"
+                  type="button"
+                  onClick={() => setRewriteInputText(draft.summary || '')}
+                >
+                  Load Summary
+                </button>
+                <button
+                  className="button primary"
+                  type="button"
+                  disabled={aiLoading === 'rewrite' || !rewriteInputText.trim()}
+                  onClick={() =>
+                    onAiRewrite(rewriteInputText, rewriteTone, 'summary')
+                  }
+                >
+                  {aiLoading === 'rewrite' ? 'Transforming…' : '✨ Transform with AI'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

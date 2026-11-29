@@ -22,6 +22,20 @@ const projectSchema = new mongoose.Schema({
   impact: { type: String, default: '' },
 }, { _id: false });
 
+const customItemSchema = new mongoose.Schema({
+  title: { type: String, default: '' },
+  subtitle: { type: String, default: '' },
+  period: { type: String, default: '' },
+  description: { type: String, default: '' },
+  bullets: { type: [String], default: [] },
+}, { _id: false });
+
+const customSectionSchema = new mongoose.Schema({
+  id: { type: String, default: '' },
+  title: { type: String, default: 'Custom Section' },
+  items: { type: [customItemSchema], default: [] },
+}, { _id: false });
+
 const resumeSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   name: { type: String, required: true, trim: true, default: 'Untitled resume' },
@@ -39,6 +53,7 @@ const resumeSchema = new mongoose.Schema({
   projects: { type: [projectSchema], default: [] },
   certifications: { type: [String], default: [] },
   achievements: { type: [String], default: [] },
+  customSections: { type: [customSectionSchema], default: [] },
 
   // Target role & job description tracking
   targetRole: { type: String, default: '' },
@@ -50,6 +65,26 @@ const resumeSchema = new mongoose.Schema({
     accentColor: { type: String, default: '#6366f1' },
     fontFamily: { type: String, default: 'Inter' },
     spacing: { type: String, default: 'normal' },
+    fontSize: { type: String, default: 'normal' },
+    margins: { type: String, default: 'normal' },
+    lineHeight: { type: String, default: 'normal' },
+    sectionOrder: {
+      type: [String],
+      default: [
+        'summary',
+        'experience',
+        'projects',
+        'education',
+        'skills',
+        'certifications',
+        'achievements',
+      ],
+    },
+    sectionTitles: {
+      type: Map,
+      of: String,
+      default: {},
+    },
     visibleSections: {
       type: Map,
       of: Boolean,

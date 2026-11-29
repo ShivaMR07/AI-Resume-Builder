@@ -170,6 +170,63 @@ export function useAi(token, draft, setDraft, notify, setGlobalError) {
     }
   };
 
+  // AI Content Rewriting with Tone Control
+  const handleAiRewrite = async (text, tone = 'impactful', targetField = 'summary', meta = {}) => {
+    if (!text || text.trim().length < 5) {
+      notify('Please enter text to rewrite.');
+      return;
+    }
+    setAiLoading('rewrite');
+    setGlobalError('');
+    try {
+      const result = await apiRequest('/ai/rewrite', {
+        method: 'POST',
+        body: JSON.stringify({
+          text,
+          tone,
+          targetRole: draft?.targetRole || draft?.title || '',
+        }),
+      }, token);
+
+      setAiModal({
+        open: true,
+        type: 'rewrite',
+        data: {
+          original: text,
+          rewritten: result.rewritten,
+          tone: result.tone || tone,
+          explanation: result.explanation,
+          method: result.method,
+          targetField,
+          meta,
+        },
+      });
+    } catch (err) {
+      setGlobalError(`AI Rewrite failed: ${err.message}`);
+    } finally {
+      setAiLoading('');
+    }
+  };
+
+  const applyRewrittenText = () => {
+    if (!aiModal.data || !draft) return;
+    const { rewritten, targetField, meta } = aiModal.data;
+
+    if (targetField === 'summary') {
+      setDraft((curr) => ({ ...curr, summary: rewritten }));
+    } else if (targetField === 'bullet' && meta.expIndex !== undefined && meta.bulletIndex !== undefined) {
+      const currentExp = draft.experience[meta.expIndex];
+      const newBullets = [...(currentExp.bullets || [])];
+      newBullets[meta.bulletIndex] = rewritten;
+      const newExps = [...(draft.experience || [])];
+      newExps[meta.expIndex] = { ...newExps[meta.expIndex], bullets: newBullets };
+      setDraft((curr) => ({ ...curr, experience: newExps }));
+    }
+
+    setAiModal({ open: false, type: '', data: null });
+    notify('Rewritten content applied to resume.');
+  };
+
   return {
     aiLoading,
     aiModal,
@@ -183,6 +240,8 @@ export function useAi(token, draft, setDraft, notify, setGlobalError) {
     handleAiGenerateSummary,
     applyGeneratedSummary,
     handleAiSuggestSkills,
+    handleAiRewrite,
+    applyRewrittenText,
     runAtsAnalysis,
   };
 }

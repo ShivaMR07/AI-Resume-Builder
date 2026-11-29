@@ -8,6 +8,7 @@ const {
   deleteResume,
   duplicateResume,
   exportPlainText,
+  exportDocx,
   uploadResume,
 } = require('../controllers/resumeController');
 const { requireAuth } = require('../middleware/auth');
@@ -62,5 +63,6 @@ router.patch('/:id', updateResume);
 router.delete('/:id', deleteResume);
 router.post('/:id/duplicate', duplicateResume);
 router.get('/:id/export-text', exportPlainText);
+router.get('/:id/export-docx', exportDocx);
 
 module.exports = router;

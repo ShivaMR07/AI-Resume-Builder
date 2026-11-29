@@ -263,6 +263,7 @@ const resumeFields = new Set([
   'projects',
   'certifications',
   'achievements',
+  'customSections',
   'targetRole',
   'targetCompany',
   'jobDescription',

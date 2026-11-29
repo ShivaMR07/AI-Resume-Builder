@@ -38,7 +38,7 @@ export default function Topbar({
           type="button"
           onClick={() => setActiveTab('dashboard')}
         >
-          <span className="nav-tab-icon" aria-hidden="true">📑</span>
+          <span className="nav-tab-icon" aria-hidden="true"></span>
           <span className="nav-tab-label">Resumes</span>
           <span className="nav-tab-badge">{resumesCount}</span>
         </button>
@@ -50,7 +50,7 @@ export default function Topbar({
           onClick={() => setActiveTab('editor')}
           title={!hasDraft ? 'Select or create a resume first' : 'Resume Studio Editor'}
         >
-          <span className="nav-tab-icon" aria-hidden="true">✏️</span>
+          <span className="nav-tab-icon" aria-hidden="true"></span>
           <span className="nav-tab-label">Studio Editor</span>
           {hasUnsavedChanges && (
             <span className="unsaved-dot" title="Unsaved changes in draft">●</span>
@@ -62,13 +62,12 @@ export default function Topbar({
           type="button"
           onClick={() => setActiveTab('ats-scanner')}
         >
-          <span className="nav-tab-icon" aria-hidden="true">🎯</span>
+          <span className="nav-tab-icon" aria-hidden="true"></span>
           <span className="nav-tab-label">ATS Matcher</span>
           {typeof atsScore === 'number' && (
             <span
-              className={`nav-tab-score-badge ${
-                atsScore >= 80 ? 'score-high' : atsScore >= 60 ? 'score-mid' : 'score-low'
-              }`}
+              className={`nav-tab-score-badge ${atsScore >= 80 ? 'score-high' : atsScore >= 60 ? 'score-mid' : 'score-low'
+                }`}
             >
               {atsScore}%
             </span>
@@ -80,7 +79,7 @@ export default function Topbar({
           type="button"
           onClick={() => setActiveTab('templates')}
         >
-          <span className="nav-tab-icon" aria-hidden="true">🎨</span>
+          <span className="nav-tab-icon" aria-hidden="true"></span>
           <span className="nav-tab-label">Templates</span>
         </button>
 
@@ -89,7 +88,7 @@ export default function Topbar({
           type="button"
           onClick={() => setActiveTab('settings')}
         >
-          <span className="nav-tab-icon" aria-hidden="true">⚙️</span>
+          <span className="nav-tab-icon" aria-hidden="true"></span>
           <span className="nav-tab-label">Settings</span>
         </button>
       </nav>

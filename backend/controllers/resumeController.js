@@ -174,6 +174,29 @@ async function exportPlainText(req, res) {
   }
 }
 
+// Word DOCX Exporter
+const { generateDocxBuffer } = require('../services/docxExportService');
+
+async function exportDocx(req, res) {
+  if (!isObjectId(req.params.id)) return sendError(res, 400, 'INVALID_ID', 'Invalid resume ID.');
+  try {
+    const resume = await Resume.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!resume) return sendError(res, 404, 'RESUME_NOT_FOUND', 'Resume not found.');
+
+    const buffer = await generateDocxBuffer(resume);
+    const cleanName = (resume.name || 'resume')
+      .replace(/[<>:"/\\|?*]/g, '')
+      .replace(/\s+/g, '_');
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${cleanName}_Resume.docx"`);
+    return res.send(buffer);
+  } catch (error) {
+    console.error('Resume DOCX export error:', error.message);
+    return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Could not export Word document.' } });
+  }
+}
+
 // Upload and parse an existing resume (PDF / DOCX)
 const { extractRawText, parseResumeText } = require('../services/resumeParser');
 
@@ -215,8 +238,8 @@ async function uploadResume(req, res) {
     });
   } catch (error) {
     console.error('Resume upload/parse error:', error);
-    return res.status(500).json({
-      error: { code: 'PARSE_FAILED', message: `Resume parsing failed: ${error.message}` },
+    return res.status(400).json({
+      error: { code: 'PARSE_FAILED', message: error.message || 'Resume parsing failed.' },
     });
   }
 }
@@ -229,5 +252,6 @@ module.exports = {
   deleteResume,
   duplicateResume,
   exportPlainText,
+  exportDocx,
   uploadResume,
 };

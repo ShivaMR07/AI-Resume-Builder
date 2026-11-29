@@ -387,7 +387,32 @@ University of California | B.S. in Computer Science | 2017
     assert.equal(uploadData.resume.experience.length, 1);
     assert.equal(uploadData.resume.experience[0].company, 'Acme Corp');
 
-    console.log('End-to-end checks passed: signup, login, Google OAuth, profile, all 20 templates validation, document upload & parser, resume CRUD, duplicate, ATS export, AI endpoints, and account isolation.');
+    // 10b. Test PDF Upload & Parser
+    const pdfRaw = '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n5 0 obj\n<< /Length 120 >>\nstream\nBT\n/F1 12 Tf\n72 712 Td\n(Sarah Jenkins) Tj\n0 -20 Td\n(Senior DevOps Engineer) Tj\n0 -20 Td\n(sarah.jenkins@example.com) Tj\nET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000240 00000 n \n0000000319 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n490\n%%EOF';
+
+    const pdfBoundary = '----WebKitFormBoundaryPdfTest987654';
+    const pdfMultipartBody = Buffer.concat([
+      Buffer.from(`--${pdfBoundary}\r\nContent-Disposition: form-data; name="resume"; filename="resume.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+      Buffer.from(pdfRaw),
+      Buffer.from(`\r\n--${pdfBoundary}--\r\n`),
+    ]);
+
+    const pdfUploadResponse = await fetch(`${baseUrl}/resumes/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${testToken}`,
+        'Content-Type': `multipart/form-data; boundary=${pdfBoundary}`,
+      },
+      body: pdfMultipartBody,
+    });
+
+    const pdfUploadData = await pdfUploadResponse.json();
+    assert.equal(pdfUploadResponse.status, 201, 'Uploading and parsing PDF document succeeds.');
+    assert.ok(pdfUploadData.resume, 'Returns created PDF resume.');
+    assert.equal(pdfUploadData.resume.fullName, 'Sarah Jenkins');
+    assert.equal(pdfUploadData.resume.email, 'sarah.jenkins@example.com');
+
+    console.log('End-to-end checks passed: signup, login, Google OAuth, profile, all 20 templates validation, document upload & parser (TXT and PDF), resume CRUD, duplicate, ATS export, AI endpoints, and account isolation.');
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     const mongoose = require('mongoose');

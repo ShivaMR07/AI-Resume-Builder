@@ -1,4 +1,3 @@
-const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
 
 /**
@@ -9,8 +8,35 @@ async function extractRawText(fileBuffer, mimeType, filename = '') {
 
   // 1. PDF Parser
   if (mimeType === 'application/pdf' || lowerName.endsWith('.pdf')) {
-    const pdfData = await pdfParse(fileBuffer);
-    return pdfData.text || '';
+    try {
+      const pdfModule = require('pdf-parse');
+      // Support pdf-parse v1 (function)
+      if (typeof pdfModule === 'function') {
+        const pdfData = await pdfModule(fileBuffer);
+        return pdfData.text || '';
+      }
+      // Support pdf-parse v2 (class export with PDFParse)
+      if (pdfModule && pdfModule.PDFParse) {
+        const parser = new pdfModule.PDFParse({ data: fileBuffer });
+        try {
+          const pdfData = await parser.getText();
+          return pdfData.text || '';
+        } finally {
+          if (typeof parser.destroy === 'function') {
+            await parser.destroy();
+          }
+        }
+      }
+      // Support ESM default function export
+      if (pdfModule && typeof pdfModule.default === 'function') {
+        const pdfData = await pdfModule.default(fileBuffer);
+        return pdfData.text || '';
+      }
+      throw new Error('PDF parsing engine interface is unrecognized.');
+    } catch (err) {
+      console.error('PDF text extraction error:', err.message);
+      throw new Error(`Failed to extract text from PDF: ${err.message}`);
+    }
   }
 
   // 2. DOCX Parser
@@ -20,8 +46,13 @@ async function extractRawText(fileBuffer, mimeType, filename = '') {
     lowerName.endsWith('.docx') ||
     lowerName.endsWith('.doc')
   ) {
-    const docxResult = await mammoth.extractRawText({ buffer: fileBuffer });
-    return docxResult.value || '';
+    try {
+      const docxResult = await mammoth.extractRawText({ buffer: fileBuffer });
+      return docxResult.value || '';
+    } catch (err) {
+      console.error('DOCX extraction error:', err.message);
+      throw new Error(`Failed to extract text from Word document: ${err.message}`);
+    }
   }
 
   // 3. Fallback text parsing
