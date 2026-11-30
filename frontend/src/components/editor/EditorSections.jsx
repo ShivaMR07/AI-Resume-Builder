@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { TEMPLATES, TEMPLATE_CATEGORIES } from '../../constants/templates';
 
 const COLOR_PRESETS = [
   { name: 'Indigo Accent', hex: '#6366f1' },
@@ -54,13 +53,18 @@ export default function EditorSections({
   onAiImproveBullet,
   onAiSuggestSkills,
   onAiRewrite,
-  onScanAts,
-  atsAnalysis,
+  onAiGrammarCheck,
+  onDuplicateCustomSection,
 }) {
   const [newSkillInput, setNewSkillInput] = useState('');
   const [newCustomTitle, setNewCustomTitle] = useState('');
+  const [newCertInput, setNewCertInput] = useState('');
+  const [newAwardInput, setNewAwardInput] = useState('');
   const [rewriteTone, setRewriteTone] = useState('impactful');
+  const [rewriteTarget, setRewriteTarget] = useState('summary');
   const [rewriteInputText, setRewriteInputText] = useState('');
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   const formatting = draft?.formatting || {};
   const visible = formatting.visibleSections || {};
@@ -125,6 +129,7 @@ export default function EditorSections({
           ['skills', '⚡ Skills'],
           ['education', '🎓 Education'],
           ['projects', '🚀 Projects'],
+          ['certs-awards', '🏆 Certs & Awards'],
           ['custom', '✨ Custom'],
           ['order', '☰ Reorder'],
           ['design', '🎨 Design'],
@@ -292,11 +297,11 @@ export default function EditorSections({
               type="button"
               onClick={() =>
                 addItem('experience', {
-                  role: 'New Position',
-                  company: 'Company Name',
-                  period: '2023 - Present',
+                  role: '',
+                  company: '',
+                  period: '',
                   summary: '',
-                  bullets: ['Spearheaded key initiatives driving 20%+ improvement in delivery velocity.'],
+                  bullets: [''],
                 })
               }
             >
@@ -536,10 +541,10 @@ export default function EditorSections({
               type="button"
               onClick={() =>
                 addItem('education', {
-                  school: 'University Name',
-                  degree: 'Bachelor of Science in Computer Science',
-                  period: '2018 - 2022',
-                  details: 'GPA 3.8 / 4.0, Dean’s Honor List',
+                  school: '',
+                  degree: '',
+                  period: '',
+                  details: '',
                 })
               }
             >
@@ -650,9 +655,9 @@ export default function EditorSections({
               type="button"
               onClick={() =>
                 addItem('projects', {
-                  name: 'Project Name',
-                  impact: 'React, Node, AWS | 10k+ users',
-                  description: 'Engineered an end-to-end full stack platform with automated CI/CD and sub-100ms latency.',
+                  name: '',
+                  impact: '',
+                  description: '',
                 })
               }
             >
@@ -737,6 +742,130 @@ export default function EditorSections({
                 </label>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 6b. CERTIFICATIONS & AWARDS */}
+      {/* ========================================================= */}
+      {editorSection === 'certs-awards' && (
+        <div className="editor-section-body">
+          <div className="section-title-wrap">
+            <h3>Certifications &amp; Awards</h3>
+            <p className="field-help">
+              Add industry certifications, licenses, honors, or notable achievements.
+            </p>
+          </div>
+
+          <div className="design-control-card">
+            <h4>Certifications &amp; Licenses</h4>
+            <div className="skills-input-row">
+              <input
+                value={newCertInput}
+                onChange={(e) => setNewCertInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newCertInput.trim()) {
+                    e.preventDefault();
+                    updateDraft('certifications', [...(draft.certifications || []), newCertInput.trim()]);
+                    setNewCertInput('');
+                  }
+                }}
+                placeholder="e.g. AWS Certified Solutions Architect – Associate (2024)"
+              />
+              <button
+                type="button"
+                className="button primary compact"
+                onClick={() => {
+                  if (!newCertInput.trim()) return;
+                  updateDraft('certifications', [...(draft.certifications || []), newCertInput.trim()]);
+                  setNewCertInput('');
+                }}
+              >
+                + Add
+              </button>
+            </div>
+            <div className="items-accordion-list mt-2">
+              {(draft.certifications || []).map((cert, idx) => (
+                <div key={idx} className="bullet-input-row">
+                  <input
+                    className="section-rename-input"
+                    value={cert}
+                    onChange={(e) => {
+                      const next = [...(draft.certifications || [])];
+                      next[idx] = e.target.value;
+                      updateDraft('certifications', next);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn-sm danger"
+                    title="Remove certification"
+                    onClick={() => {
+                      const next = (draft.certifications || []).filter((_, i) => i !== idx);
+                      updateDraft('certifications', next);
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="design-control-card mt-3">
+            <h4>Awards &amp; Achievements</h4>
+            <div className="skills-input-row">
+              <input
+                value={newAwardInput}
+                onChange={(e) => setNewAwardInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newAwardInput.trim()) {
+                    e.preventDefault();
+                    updateDraft('achievements', [...(draft.achievements || []), newAwardInput.trim()]);
+                    setNewAwardInput('');
+                  }
+                }}
+                placeholder="e.g. Winner, Global FinTech Hackathon (2023)"
+              />
+              <button
+                type="button"
+                className="button primary compact"
+                onClick={() => {
+                  if (!newAwardInput.trim()) return;
+                  updateDraft('achievements', [...(draft.achievements || []), newAwardInput.trim()]);
+                  setNewAwardInput('');
+                }}
+              >
+                + Add
+              </button>
+            </div>
+            <div className="items-accordion-list mt-2">
+              {(draft.achievements || []).map((ach, idx) => (
+                <div key={idx} className="bullet-input-row">
+                  <input
+                    className="section-rename-input"
+                    value={ach}
+                    onChange={(e) => {
+                      const next = [...(draft.achievements || [])];
+                      next[idx] = e.target.value;
+                      updateDraft('achievements', next);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn-sm danger"
+                    title="Remove achievement"
+                    onClick={() => {
+                      const next = (draft.achievements || []).filter((_, i) => i !== idx);
+                      updateDraft('achievements', next);
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -880,27 +1009,75 @@ export default function EditorSections({
       {editorSection === 'order' && (
         <div className="editor-section-body">
           <div className="section-title-wrap">
-            <h3>Drag &amp; Reorder Resume Sections</h3>
+            <div className="field-row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <h3>Drag &amp; Reorder Resume Sections</h3>
+              <button
+                type="button"
+                className="button quiet compact"
+                onClick={() => {
+                  const customIds = (draft.customSections || []).map((s) => s.id);
+                  reorderSections([...defaultOrder, ...customIds]);
+                }}
+              >
+                ↺ Reset to Default Order
+              </button>
+            </div>
             <p className="field-help">
-              Reorder your resume sections to tailor hierarchy for recruiters and ATS scanners. Customize section headers or toggle visibility with one click.
+              Drag rows (or use ↑/↓ arrow keys or ▲▼ buttons) to reorder sections, rename headers, or toggle visibility.
             </p>
           </div>
 
           <div className="reorder-sections-list">
             {sectionOrder.map((secKey, idx) => {
-              const isCustom = secKey.startsWith('custom_');
-              const customSec = isCustom
-                ? (draft.customSections || []).find((s) => s.id === secKey)
-                : null;
+              const isCustom = secKey.startsWith('custom_') || secKey.startsWith('custom-');
+              const customIdx = isCustom
+                ? (draft.customSections || []).findIndex((s) => s.id === secKey)
+                : -1;
+              const customSec = customIdx >= 0 ? draft.customSections[customIdx] : null;
               const displayName = isCustom
                 ? customSec?.title || 'Custom Section'
                 : getSectionTitle(secKey, SECTION_LABELS[secKey] || secKey);
               const visibleState = isVisible(secKey);
 
               return (
-                <div key={secKey} className={`reorder-row ${!visibleState ? 'hidden-row' : ''}`}>
+                <div
+                  key={secKey}
+                  draggable
+                  tabIndex={0}
+                  onDragStart={(e) => {
+                    setDragIdx(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverIdx !== idx) setDragOverIdx(idx);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragIdx !== null && dragIdx !== idx) {
+                      handleMoveSection(dragIdx, idx);
+                    }
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragIdx(null);
+                    setDragOverIdx(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.target instanceof HTMLInputElement) return;
+                    if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      handleMoveSection(idx, idx - 1);
+                    } else if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      handleMoveSection(idx, idx + 1);
+                    }
+                  }}
+                  className={`reorder-row ${!visibleState ? 'hidden-row' : ''} ${dragOverIdx === idx ? 'drag-over' : ''}`}
+                >
                   <div className="reorder-left">
-                    <span className="drag-handle" title="Section item">
+                    <span className="drag-handle" title="Drag to reorder">
                       ⋮⋮
                     </span>
                     <span className="reorder-index">{idx + 1}</span>
@@ -908,11 +1085,8 @@ export default function EditorSections({
                       className="section-rename-input"
                       value={displayName}
                       onChange={(e) => {
-                        if (isCustom && customSec) {
-                          const cIdx = (draft.customSections || []).findIndex(
-                            (s) => s.id === secKey
-                          );
-                          if (cIdx >= 0) updateCustomSection(cIdx, 'title', e.target.value);
+                        if (isCustom && customIdx >= 0) {
+                          updateCustomSection(customIdx, 'title', e.target.value);
                         } else {
                           updateSectionTitle(secKey, e.target.value);
                         }
@@ -948,6 +1122,28 @@ export default function EditorSections({
                     >
                       ▼
                     </button>
+                    {isCustom && customIdx >= 0 && (
+                      <>
+                        {onDuplicateCustomSection && (
+                          <button
+                            type="button"
+                            className="icon-btn-sm"
+                            onClick={() => onDuplicateCustomSection(customIdx)}
+                            title="Duplicate custom section"
+                          >
+                            ⧉
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-btn-sm danger"
+                          onClick={() => removeCustomSection(customIdx)}
+                          title="Delete custom section"
+                        >
+                          🗑
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -1025,63 +1221,88 @@ export default function EditorSections({
             </div>
           </div>
 
-          {/* Scale & Margins */}
+          {/* Scale, Margins, Line Height & Section Spacing Sliders */}
           <div className="design-control-card mt-3">
             <h4>Dimensions &amp; Spacing Density</h4>
-            <div className="dimension-controls-row">
-              <div className="dimension-field">
-                <span className="small bold">Font Size Scale:</span>
-                <div className="segmented-control">
-                  {['small', 'normal', 'large'].map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      className={`segment-btn ${
-                        (formatting.fontSize || 'normal') === sz ? 'active' : ''
-                      }`}
-                      onClick={() => updateFormatting('fontSize', sz)}
-                    >
-                      {sz.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="sliders-grid">
+              {(() => {
+                const fontSizeNum = typeof formatting.fontSize === 'number'
+                  ? formatting.fontSize
+                  : formatting.fontSize === 'small' ? 9.5 : formatting.fontSize === 'large' ? 12 : 10.5;
+                const lineHeightNum = typeof formatting.lineHeight === 'number'
+                  ? formatting.lineHeight
+                  : formatting.lineHeight === 'tight' || formatting.lineHeight === 'compact' ? 1.25 : formatting.lineHeight === 'relaxed' ? 1.65 : 1.45;
+                const marginsNum = typeof formatting.margins === 'number'
+                  ? formatting.margins
+                  : formatting.margins === 'compact' ? 10 : formatting.margins === 'wide' || formatting.margins === 'spacious' ? 24 : 16;
+                const spacingNum = typeof formatting.sectionSpacing === 'number'
+                  ? formatting.sectionSpacing
+                  : formatting.sectionSpacing === 'compact' ? 10 : formatting.sectionSpacing === 'relaxed' ? 24 : 16;
 
-              <div className="dimension-field">
-                <span className="small bold">Page Margins:</span>
-                <div className="segmented-control">
-                  {['compact', 'normal', 'spacious'].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className={`segment-btn ${
-                        (formatting.margins || 'normal') === m ? 'active' : ''
-                      }`}
-                      onClick={() => updateFormatting('margins', m)}
-                    >
-                      {m.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                return (
+                  <>
+                    <label className="slider-control-row">
+                      <div className="slider-label-header">
+                        <span>Font Size</span>
+                        <span className="slider-value-badge">{fontSizeNum} pt</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="9"
+                        max="13"
+                        step="0.5"
+                        value={fontSizeNum}
+                        onChange={(e) => updateFormatting('fontSize', parseFloat(e.target.value))}
+                      />
+                    </label>
 
-              <div className="dimension-field">
-                <span className="small bold">Line Height:</span>
-                <div className="segmented-control">
-                  {['compact', 'normal', 'relaxed'].map((lh) => (
-                    <button
-                      key={lh}
-                      type="button"
-                      className={`segment-btn ${
-                        (formatting.lineHeight || 'normal') === lh ? 'active' : ''
-                      }`}
-                      onClick={() => updateFormatting('lineHeight', lh)}
-                    >
-                      {lh.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                    <label className="slider-control-row">
+                      <div className="slider-label-header">
+                        <span>Line Height</span>
+                        <span className="slider-value-badge">{lineHeightNum.toFixed(2)}×</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="1.15"
+                        max="1.85"
+                        step="0.05"
+                        value={lineHeightNum}
+                        onChange={(e) => updateFormatting('lineHeight', parseFloat(e.target.value))}
+                      />
+                    </label>
+
+                    <label className="slider-control-row">
+                      <div className="slider-label-header">
+                        <span>Page Margins</span>
+                        <span className="slider-value-badge">{marginsNum} mm</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="8"
+                        max="28"
+                        step="1"
+                        value={marginsNum}
+                        onChange={(e) => updateFormatting('margins', parseInt(e.target.value, 10))}
+                      />
+                    </label>
+
+                    <label className="slider-control-row">
+                      <div className="slider-label-header">
+                        <span>Section Spacing</span>
+                        <span className="slider-value-badge">{spacingNum} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="8"
+                        max="32"
+                        step="2"
+                        value={spacingNum}
+                        onChange={(e) => updateFormatting('sectionSpacing', parseInt(e.target.value, 10))}
+                      />
+                    </label>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -1099,19 +1320,37 @@ export default function EditorSections({
             </p>
           </div>
 
+          {/* Grammar & Spelling Review Card */}
           <div className="ai-tone-card">
+            <div className="field-row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <h4>✍️ Grammar &amp; Spelling Review</h4>
+                <p className="small muted">Scan your summary, experience bullets, and projects for typos, punctuation, and passive phrasing.</p>
+              </div>
+              <button
+                className="button primary compact"
+                type="button"
+                disabled={aiLoading === 'grammar'}
+                onClick={() => onAiGrammarCheck && onAiGrammarCheck()}
+              >
+                {aiLoading === 'grammar' ? 'Scanning…' : 'Check Grammar'}
+              </button>
+            </div>
+          </div>
+
+          <div className="ai-tone-card mt-3">
             <h4>Select AI Optimization Goal:</h4>
             <div className="tone-selector-grid">
               {[
-                ['impactful', '🚀 Impact & Leadership', 'Executive power verbs, business outcomes & quantified metrics.'],
-                ['concise', '✂️ Tight & Concise', 'Eliminates filler words and passive voice; reduces fluff by 20%.'],
-                ['technical', '⚙️ Technical Rigor', 'Focuses on systems architecture, stack depth, and engineering precision.'],
+                ['impactful', '🚀 Impact & Leadership', 'Executive power verbs & business outcomes without inventing metrics.'],
+                ['concise', '✂️ Tight & Concise', 'Eliminates filler words and passive voice while preserving facts.'],
+                ['technical', '⚙️ Technical Rigor', 'Refines engineering phrasing and clarity without fabricating tools.'],
                 ['polish', '✍️ Grammar & Polish', 'Flawless syntax, elevated vocabulary, and professional cadence.'],
               ].map(([tKey, title, desc]) => (
                 <button
                   key={tKey}
                   type="button"
-                  className={`tone-card ${rewriteTone === tKey ? 'active' : ''}`}
+                  className={`tone-card ${rewriteTone === tKey ? 'active selected' : ''}`}
                   onClick={() => setRewriteTone(tKey)}
                 >
                   <strong>{title}</strong>
@@ -1122,12 +1361,40 @@ export default function EditorSections({
 
             <div className="mt-3">
               <label>
+                Target Field to Update:
+                <select
+                  value={rewriteTarget}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRewriteTarget(val);
+                    if (val === 'summary') {
+                      setRewriteInputText(draft.summary || '');
+                    } else if (val.startsWith('bullet:')) {
+                      const [, eIdxStr, bIdxStr] = val.split(':');
+                      const eIdx = parseInt(eIdxStr, 10);
+                      const bIdx = parseInt(bIdxStr, 10);
+                      setRewriteInputText(draft.experience?.[eIdx]?.bullets?.[bIdx] || '');
+                    }
+                  }}
+                >
+                  <option value="summary">Professional Summary</option>
+                  {(draft.experience || []).flatMap((exp, eIdx) =>
+                    (exp.bullets || []).map((_, bIdx) => (
+                      <option key={`bullet:${eIdx}:${bIdx}`} value={`bullet:${eIdx}:${bIdx}`}>
+                        {exp.role || `Role ${eIdx + 1}`} — Bullet #{bIdx + 1}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+
+              <label className="mt-2">
                 Text to Transform:
                 <textarea
                   rows="4"
                   value={rewriteInputText}
                   onChange={(e) => setRewriteInputText(e.target.value)}
-                  placeholder="Paste any bullet, summary sentence, or paragraph you wish to transform..."
+                  placeholder="Select a target above or paste text to transform..."
                 />
               </label>
 
@@ -1135,17 +1402,34 @@ export default function EditorSections({
                 <button
                   className="button quiet small-btn"
                   type="button"
-                  onClick={() => setRewriteInputText(draft.summary || '')}
+                  onClick={() => {
+                    if (rewriteTarget === 'summary') {
+                      setRewriteInputText(draft.summary || '');
+                    } else if (rewriteTarget.startsWith('bullet:')) {
+                      const [, eIdxStr, bIdxStr] = rewriteTarget.split(':');
+                      setRewriteInputText(
+                        draft.experience?.[parseInt(eIdxStr, 10)]?.bullets?.[parseInt(bIdxStr, 10)] || ''
+                      );
+                    }
+                  }}
                 >
-                  Load Summary
+                  Load Selected Text
                 </button>
                 <button
                   className="button primary"
                   type="button"
                   disabled={aiLoading === 'rewrite' || !rewriteInputText.trim()}
-                  onClick={() =>
-                    onAiRewrite(rewriteInputText, rewriteTone, 'summary')
-                  }
+                  onClick={() => {
+                    if (rewriteTarget.startsWith('bullet:')) {
+                      const [, eIdxStr, bIdxStr] = rewriteTarget.split(':');
+                      onAiRewrite(rewriteInputText, rewriteTone, 'bullet', {
+                        expIndex: parseInt(eIdxStr, 10),
+                        bulletIndex: parseInt(bIdxStr, 10),
+                      });
+                    } else {
+                      onAiRewrite(rewriteInputText, rewriteTone, 'summary');
+                    }
+                  }}
                 >
                   {aiLoading === 'rewrite' ? 'Transforming…' : '✨ Transform with AI'}
                 </button>

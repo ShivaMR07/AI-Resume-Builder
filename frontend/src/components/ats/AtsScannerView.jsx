@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { SAMPLE_JOB_DESCRIPTIONS } from '../../constants/sampleJobs';
 
 export default function AtsScannerView({
   resumes,
   draft,
   setDraft,
+  onSelectResume,
   emptyResume,
   jdText,
   setJdText,
@@ -12,7 +13,26 @@ export default function AtsScannerView({
   aiLoading,
   onRunAtsAudit,
   onAddSkill,
+  onAddSkills,
 }) {
+  const [selectedKeywords, setSelectedKeywords] = useState([]);
+
+  useEffect(() => {
+    setSelectedKeywords([]);
+  }, [atsAnalysis]);
+
+  const missingPool = [
+    ...new Set([
+      ...(atsAnalysis?.missingSkills || []),
+      ...(atsAnalysis?.missingKeywords || []),
+    ]),
+  ].slice(0, 14);
+
+  const toggleKeyword = (kw) => {
+    setSelectedKeywords((prev) =>
+      prev.includes(kw) ? prev.filter((item) => item !== kw) : [...prev, kw]
+    );
+  };
   return (
     <section className="workspace ats-scanner-workspace">
       <div className="page-heading">
@@ -33,8 +53,14 @@ export default function AtsScannerView({
             <select
               value={draft?.id || ''}
               onChange={(e) => {
+                if (e.target.value === draft?.id) return;
                 const selected = resumes.find((r) => r.id === e.target.value);
-                if (selected) setDraft({ ...emptyResume, ...selected });
+                if (!selected) return;
+                if (onSelectResume) {
+                  onSelectResume(selected);
+                } else {
+                  setDraft({ ...emptyResume, ...selected });
+                }
               }}
             >
               {resumes.map((r) => (
@@ -138,27 +164,45 @@ export default function AtsScannerView({
 
               {/* MISSING & MATCHED KEYWORDS */}
               <div className="keywords-section">
-                <h4>Missing Keywords &amp; Competencies:</h4>
-                {(atsAnalysis.missingSkills?.length > 0 || atsAnalysis.missingKeywords?.length > 0) ? (
+                <div className="field-row" style={{ alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <h4>Missing Keywords &amp; Competencies:</h4>
+                  {missingPool.length > 0 && (
+                    <button
+                      type="button"
+                      className="button primary compact"
+                      disabled={selectedKeywords.length === 0}
+                      onClick={() => {
+                        if (onAddSkills) {
+                          onAddSkills(selectedKeywords);
+                        } else {
+                          selectedKeywords.forEach((kw) => onAddSkill(kw));
+                        }
+                        setSelectedKeywords([]);
+                      }}
+                    >
+                      + Add Selected ({selectedKeywords.length})
+                    </button>
+                  )}
+                </div>
+                {missingPool.length > 0 ? (
                   <div className="keywords-badge-group">
-                    {[
-                      ...new Set([
-                        ...(atsAnalysis.missingSkills || []),
-                        ...(atsAnalysis.missingKeywords || []),
-                      ]),
-                    ]
-                      .slice(0, 12)
-                      .map((kw) => (
-                        <button
+                    {missingPool.map((kw) => {
+                      const isChecked = selectedKeywords.includes(kw);
+                      return (
+                        <label
                           key={kw}
-                          type="button"
-                          className="kw-chip missing"
-                          title="Click to add to your skills"
-                          onClick={() => onAddSkill(kw)}
+                          className={`kw-chip missing kw-check-chip ${isChecked ? 'checked' : ''}`}
+                          title="Tick keywords you have, then click Add Selected"
                         >
-                          + {kw}
-                        </button>
-                      ))}
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleKeyword(kw)}
+                          />
+                          <span>{kw}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-success">No critical keyword gaps identified.</p>

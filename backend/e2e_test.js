@@ -200,6 +200,30 @@ async function runE2ETests() {
     assert.equal(skillSuggest.status, 200, 'AI skill suggestions responds.');
     assert.ok(skillSuggest.data.hardSkills.length > 0, 'Returns suggested hard skills.');
 
+    // Test AI Rewrite & Grammar Endpoints + DOCX Export
+    const rewriteRes = await request('/ai/rewrite', {
+      token: currentToken,
+      method: 'POST',
+      body: { text: 'Built REST APIs for customer onboarding', tone: 'impactful', targetRole: 'Backend Engineer' },
+    });
+    assert.equal(rewriteRes.status, 200, 'AI rewrite responds.');
+    assert.ok(rewriteRes.data.rewritten, 'Returns rewritten text.');
+
+    const grammarRes = await request('/ai/grammar', {
+      token: currentToken,
+      method: 'POST',
+      body: { resume: { summary: 'i have teh experiance in api design' } },
+    });
+    assert.equal(grammarRes.status, 200, 'AI grammar check responds.');
+    assert.ok(Array.isArray(grammarRes.data.issues) && grammarRes.data.issues.length > 0, 'Detects grammar/spelling issues.');
+
+    const docxExportRes = await fetch(`${baseUrl}/resumes/${firstResumeId}/export-docx`, {
+      headers: { Authorization: `Bearer ${currentToken}` },
+    });
+    assert.equal(docxExportRes.status, 200, 'DOCX export responds 200.');
+    const docxArrayBuf = await docxExportRes.arrayBuffer();
+    assert.ok(docxArrayBuf.byteLength > 1000, 'DOCX export returns non-empty binary buffer.');
+
     // Test AI JD Analysis & ATS Scoring Endpoint
     const jdAnalysis = await request('/ai/analyze-jd', {
       token: currentToken,

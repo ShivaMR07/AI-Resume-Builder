@@ -133,10 +133,29 @@ async function rewriteText(req, res) {
   }
 }
 
+async function checkGrammarHandler(req, res) {
+  const resume = req.body?.resume || {};
+  const text = cleanText(req.body?.text);
+  const userApiKey = req.body?.userApiKey || req.user.profile?.byokApiKey || '';
+
+  try {
+    const result = await aiService.checkGrammar({
+      resume,
+      text,
+      userApiKey,
+    });
+    return res.json(result);
+  } catch (error) {
+    console.error('AI grammar check error:', error.message);
+    return res.status(500).json({ error: { code: 'AI_ERROR', message: error.message } });
+  }
+}
+
 module.exports = {
   improveBullet,
   generateSummary,
   suggestSkills,
   analyzeJd,
   rewriteText,
+  checkGrammarHandler,
 };

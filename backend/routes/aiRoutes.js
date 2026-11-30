@@ -5,6 +5,7 @@ const {
   suggestSkills,
   analyzeJd,
   rewriteText,
+  checkGrammarHandler,
 } = require('../controllers/aiController');
 const { requireAuth } = require('../middleware/auth');
 
@@ -17,5 +18,6 @@ router.post('/generate-summary', generateSummary);
 router.post('/suggest-skills', suggestSkills);
 router.post('/analyze-jd', analyzeJd);
 router.post('/rewrite', rewriteText);
+router.post('/grammar', checkGrammarHandler);
 
 module.exports = router;

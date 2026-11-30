@@ -198,7 +198,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
     [token, notify, setGlobalError, setBusy]
   );
 
-  // Setup 2.5s debounced autosave
+  // Setup 1.5s debounced autosave
   useEffect(() => {
     if (!hasUnsavedChanges || !draft?.id || !token) return;
 
@@ -209,7 +209,7 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
 
     autosaveTimerRef.current = setTimeout(() => {
       saveDraft(draft, true);
-    }, 2500);
+    }, 1500);
 
     return () => {
       if (autosaveTimerRef.current) {
@@ -217,6 +217,18 @@ export function useResumes(token, user, notify, setGlobalError, setBusy) {
       }
     };
   }, [draft, hasUnsavedChanges, token, saveDraft]);
+
+  // Warn before closing tab with unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Duplicate resume
   const duplicateResume = async (item) => {

@@ -128,26 +128,8 @@ function fallbackImproveBullet(bullet, role = '', company = '') {
     cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   }
 
-  // Check for measurable metric
-  let metricAdded = false;
-  if (!hasQuantifiableMetric(cleaned)) {
-    if (/performance|latency|speed|slow|load/i.test(cleaned)) {
-      cleaned = `${cleaned}, reducing latency by 28% across high-traffic endpoints`;
-      metricAdded = true;
-    } else if (/cost|budget|cloud|infra/i.test(cleaned)) {
-      cleaned = `${cleaned}, driving an estimated 20% reduction in cloud infrastructure expenses`;
-      metricAdded = true;
-    } else if (/test|coverage|bug|quality|ci/i.test(cleaned)) {
-      cleaned = `${cleaned}, boosting unit test coverage to 85% and cutting regression defects by 30%`;
-      metricAdded = true;
-    } else if (/onboard|user|retention|engagement/i.test(cleaned)) {
-      cleaned = `${cleaned}, increasing user retention by 15% within the first fiscal quarter`;
-      metricAdded = true;
-    } else {
-      cleaned = `${cleaned}, improving delivery velocity and reducing cycle time by 22%`;
-      metricAdded = true;
-    }
-  }
+  // Check for measurable metric (never invent fake numbers)
+  const hasMetric = hasQuantifiableMetric(cleaned);
 
   // Ensure trailing period
   if (!cleaned.endsWith('.')) cleaned += '.';
@@ -156,10 +138,11 @@ function fallbackImproveBullet(bullet, role = '', company = '') {
     improved: cleaned,
     original: bullet,
     method: 'Deterministic STAR Engine (Rule-based)',
-    metricAdded,
-    feedback: metricAdded
-      ? 'Upgraded passive phrasing with a high-impact action verb and appended a verifiable quantifiable metric in accordance with Google XYZ/STAR formatting standards.'
-      : 'Enhanced grammatical impact and streamlined phrasing for optimal ATS parsing.'
+    metricAdded: false,
+    needsMetric: !hasMetric,
+    feedback: hasMetric
+      ? 'Enhanced grammatical impact with a strong action verb while preserving your real metrics.'
+      : 'Upgraded phrasing with a strong action verb. Consider adding a real measurable outcome from your work (e.g., time saved, users impacted, error reduction, or throughput).'
   };
 }
 
@@ -185,7 +168,7 @@ Task: Transform the candidate's draft bullet point into a high-impact, ATS-optim
 
 Strict Grounding & Anti-Hallucination Rules:
 1. Ground the bullet in the candidate's actual stated role (${role || 'Engineer'}) and company (${company || 'Company'}).
-2. If the original bullet lacks a metric, incorporate a realistic, defensible metric placeholder or percentage improvement bracketed clearly (e.g. "by 25%") that the user can verify.
+2. NEVER invent or fabricate metrics, percentages, dollar amounts, or technologies not present in the original bullet. If the bullet lacks a metric, keep it truthful and note in "feedback" what real metric the candidate could add.
 3. Begin with a powerful past-tense action verb (e.g. Engineered, Spearheaded, Optimized, Overhauled).
 4. Eliminate filler words and passive voice ("responsible for", "helped to").
 5. Return ONLY a valid JSON object matching this schema:
@@ -561,15 +544,13 @@ function fallbackRewrite(text, tone = 'impactful', targetRole = '') {
     for (const { pattern, replacement } of WEAK_VERB_PATTERNS) {
       tech = tech.replace(pattern, replacement);
     }
-    if (!/architecture|scalable|infrastructure|pipeline|robust|automated|api/i.test(tech)) {
-      tech = `${tech}, utilizing modular architecture and automated CI/CD practices`;
-    }
     tech = tech.charAt(0).toUpperCase() + tech.slice(1);
+    if (!/[.!?]$/.test(tech)) tech += '.';
     return {
       rewritten: tech,
       original: text,
       tone: 'technical',
-      explanation: 'Enhanced with engineering terminology, architectural precision, and system impact.',
+      explanation: 'Refined with active engineering phrasing without fabricating tools or systems.',
       method: 'Deterministic Technical Synthesizer',
     };
   }
@@ -591,7 +572,7 @@ function fallbackRewrite(text, tone = 'impactful', targetRole = '') {
     };
   }
 
-  // Default: 'impactful' (Leadership / STAR)
+  // Default: 'impactful' (Leadership / STAR) — never invent fake percentages
   let impactful = cleaned;
   for (const { pattern, replacement } of WEAK_VERB_PATTERNS) {
     impactful = impactful.replace(pattern, replacement);
@@ -606,16 +587,16 @@ function fallbackRewrite(text, tone = 'impactful', targetRole = '') {
   } else {
     impactful = impactful.charAt(0).toUpperCase() + impactful.slice(1);
   }
+  if (!/[.!?]$/.test(impactful)) impactful += '.';
 
-  if (!hasQuantifiableMetric(impactful)) {
-    impactful = `${impactful}, driving a 25% increase in operational efficiency and stakeholder value`;
-  }
-
+  const hasMetric = hasQuantifiableMetric(impactful);
   return {
     rewritten: impactful,
     original: text,
     tone: 'impactful',
-    explanation: 'Transformed with leadership power verbs and quantifiable business impact.',
+    explanation: hasMetric
+      ? 'Transformed with leadership power verbs while preserving your quantified outcomes.'
+      : 'Transformed with leadership power verbs. Tip: add a real metric (e.g., %, $, or scale) to strengthen impact.',
     method: 'Deterministic Leadership Impact Engine',
   };
 }
@@ -685,12 +666,249 @@ Rules:
   }
 }
 
+/**
+ * Deterministic Grammar & Spelling Reviewer
+ */
+const COMMON_TYPOS = [
+  [/\bteh\b/gi, 'the'],
+  [/\brecieve\b/gi, 'receive'],
+  [/\bseperate\b/gi, 'separate'],
+  [/\boccured\b/gi, 'occurred'],
+  [/\bdefinately\b/gi, 'definitely'],
+  [/\bmanagment\b/gi, 'management'],
+  [/\bdevelopement\b/gi, 'development'],
+  [/\benviroment\b/gi, 'environment'],
+  [/\bperformace\b/gi, 'performance'],
+  [/\bimpliment\b/gi, 'implement'],
+  [/\bimplimented\b/gi, 'implemented'],
+  [/\bresponsbile\b/gi, 'responsible'],
+  [/\bcommuncation\b/gi, 'communication'],
+  [/\bcollabration\b/gi, 'collaboration'],
+  [/\bachivements?\b/gi, (m) => (m.endsWith('s') ? 'achievements' : 'achievement')],
+  [/\bexperiance\b/gi, 'experience'],
+  [/\bsuccesful\b/gi, 'successful'],
+  [/\bsuccesfully\b/gi, 'successfully'],
+  [/\btehnical\b/gi, 'technical'],
+  [/\bproffesional\b/gi, 'professional'],
+];
+
+function fixTextGrammar(rawText) {
+  if (!rawText || typeof rawText !== 'string') return { corrected: rawText, reasons: [] };
+  let text = rawText.trim();
+  const reasons = [];
+
+  for (const [pattern, replacement] of COMMON_TYPOS) {
+    if (pattern.test(text)) {
+      text = text.replace(pattern, replacement);
+      reasons.push('Fixed spelling typo');
+    }
+  }
+
+  // Duplicate consecutive words (e.g., "the the")
+  if (/\b([a-zA-Z]+)\s+\1\b/i.test(text)) {
+    text = text.replace(/\b([a-zA-Z]+)\s+\1\b/gi, '$1');
+    reasons.push('Removed repeated word');
+  }
+
+  // Standalone lowercase "i"
+  if (/\bi\b/.test(text)) {
+    text = text.replace(/\bi\b/g, 'I');
+    reasons.push('Capitalized pronoun "I"');
+  }
+
+  // Multiple spaces or space before punctuation
+  if (/\s{2,}/.test(text) || /\s+([.,;:!?])/.test(text)) {
+    text = text.replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ');
+    reasons.push('Cleaned spacing and punctuation');
+  }
+
+  // Missing space after punctuation
+  if (/([,;:])(?=[a-zA-Z])/.test(text)) {
+    text = text.replace(/([,;:])(?=[a-zA-Z])/g, '$1 ');
+    reasons.push('Added space after punctuation');
+  }
+
+  // Capitalize first character
+  if (/^[a-z]/.test(text)) {
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+    reasons.push('Capitalized sentence start');
+  }
+
+  // Ensure trailing period for sentence/bullet
+  if (text.length > 15 && !/[.!?]$/.test(text)) {
+    text += '.';
+    reasons.push('Added trailing period');
+  }
+
+  // Replace weak passive openings
+  for (const { pattern, replacement } of WEAK_VERB_PATTERNS) {
+    if (pattern.test(text)) {
+      text = text.replace(pattern, replacement);
+      reasons.push('Strengthened passive phrasing');
+    }
+  }
+
+  return {
+    corrected: text,
+    reasons: Array.from(new Set(reasons)),
+  };
+}
+
+function fallbackGrammarCheck(resume = {}, text = '') {
+  const issues = [];
+
+  if (text && typeof text === 'string' && text.trim()) {
+    const { corrected, reasons } = fixTextGrammar(text);
+    if (corrected !== text.trim() && reasons.length > 0) {
+      issues.push({
+        id: 'custom-text',
+        field: 'text',
+        label: 'Selected Text',
+        original: text.trim(),
+        corrected,
+        reason: reasons.join('; '),
+      });
+    }
+  } else {
+    if (resume.summary && typeof resume.summary === 'string' && resume.summary.trim()) {
+      const { corrected, reasons } = fixTextGrammar(resume.summary);
+      if (corrected !== resume.summary.trim() && reasons.length > 0) {
+        issues.push({
+          id: 'summary',
+          field: 'summary',
+          label: 'Professional Summary',
+          original: resume.summary.trim(),
+          corrected,
+          reason: reasons.join('; '),
+        });
+      }
+    }
+
+    (resume.experience || []).forEach((exp, expIdx) => {
+      (exp.bullets || []).forEach((b, bIdx) => {
+        if (!b || !b.trim()) return;
+        const { corrected, reasons } = fixTextGrammar(b);
+        if (corrected !== b.trim() && reasons.length > 0) {
+          issues.push({
+            id: `experience[${expIdx}].bullets[${bIdx}]`,
+            field: `experience[${expIdx}].bullets[${bIdx}]`,
+            label: `${exp.role || 'Experience'} • Bullet ${bIdx + 1}`,
+            original: b.trim(),
+            corrected,
+            reason: reasons.join('; '),
+          });
+        }
+      });
+    });
+
+    (resume.projects || []).forEach((proj, pIdx) => {
+      if (proj.description && proj.description.trim()) {
+        const { corrected, reasons } = fixTextGrammar(proj.description);
+        if (corrected !== proj.description.trim() && reasons.length > 0) {
+          issues.push({
+            id: `projects[${pIdx}].description`,
+            field: `projects[${pIdx}].description`,
+            label: `Project: ${proj.name || `#${pIdx + 1}`}`,
+            original: proj.description.trim(),
+            corrected,
+            reason: reasons.join('; '),
+          });
+        }
+      }
+    });
+  }
+
+  return {
+    issues,
+    totalIssues: issues.length,
+    method: 'Deterministic Grammar & Spelling Engine',
+  };
+}
+
+async function checkGrammar({ resume = {}, text = '', userApiKey = '' }) {
+  const apiKey = getApiKey(userApiKey);
+  if (!apiKey) {
+    return fallbackGrammarCheck(resume, text);
+  }
+
+  try {
+    const model = await getLangChainModel(apiKey, { temperature: 0.1 });
+    const { HumanMessage, SystemMessage } = await import('@langchain/core/messages');
+
+    const payload = text && text.trim()
+      ? [{ field: 'text', label: 'Selected Text', value: text.trim() }]
+      : [
+          ...(resume.summary ? [{ field: 'summary', label: 'Professional Summary', value: resume.summary }] : []),
+          ...(resume.experience || []).flatMap((exp, expIdx) =>
+            (exp.bullets || []).map((b, bIdx) => ({
+              field: `experience[${expIdx}].bullets[${bIdx}]`,
+              label: `${exp.role || 'Experience'} • Bullet ${bIdx + 1}`,
+              value: b,
+            }))
+          ),
+          ...(resume.projects || []).map((p, pIdx) => ({
+            field: `projects[${pIdx}].description`,
+            label: `Project: ${p.name || `#${pIdx + 1}`}`,
+            value: p.description || '',
+          })),
+        ].filter((item) => item.value && item.value.trim().length > 0);
+
+    if (payload.length === 0) {
+      return { issues: [], totalIssues: 0, method: 'LangChain LLM Grammar Reviewer' };
+    }
+
+    const systemPrompt = `You are a meticulous copyeditor for executive resumes.
+Review each item for spelling mistakes, grammar errors, punctuation, capitalization, and awkward phrasing.
+Rules:
+1. Do NOT invent metrics, percentages, tools, or facts.
+2. Only return items that actually need a correction.
+3. Return ONLY valid JSON:
+{
+  "issues": [
+    {
+      "id": "same as field",
+      "field": "exact field path from input",
+      "label": "exact label from input",
+      "original": "original text",
+      "corrected": "corrected text",
+      "reason": "brief explanation of grammar/spelling fix"
+    }
+  ]
+}`;
+
+    const response = await model.invoke([
+      new SystemMessage(systemPrompt),
+      new HumanMessage(JSON.stringify(payload)),
+    ]);
+
+    const content = response.content.toString();
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const issues = Array.isArray(parsed.issues) ? parsed.issues : [];
+      return {
+        issues,
+        totalIssues: issues.length,
+        method: 'LangChain LLM Grammar Reviewer',
+      };
+    }
+
+    return fallbackGrammarCheck(resume, text);
+  } catch (err) {
+    console.warn('AI grammar fallback triggered:', err.message);
+    const fb = fallbackGrammarCheck(resume, text);
+    fb.notice = `Used rule-based grammar engine: ${err.message}`;
+    return fb;
+  }
+}
+
 module.exports = {
   improveBulletPoint,
   generateSummary,
   suggestSkills,
   analyzeJobDescription,
   rewriteContent,
+  checkGrammar,
   extractSkills,
   getApiKey
 };

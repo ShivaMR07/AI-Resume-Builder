@@ -65,9 +65,10 @@ const resumeSchema = new mongoose.Schema({
     accentColor: { type: String, default: '#6366f1' },
     fontFamily: { type: String, default: 'Inter' },
     spacing: { type: String, default: 'normal' },
-    fontSize: { type: String, default: 'normal' },
-    margins: { type: String, default: 'normal' },
-    lineHeight: { type: String, default: 'normal' },
+    fontSize: { type: mongoose.Schema.Types.Mixed, default: 'medium' },
+    margins: { type: mongoose.Schema.Types.Mixed, default: 'normal' },
+    lineHeight: { type: mongoose.Schema.Types.Mixed, default: 'normal' },
+    sectionSpacing: { type: mongoose.Schema.Types.Mixed, default: 'normal' },
     sectionOrder: {
       type: [String],
       default: [

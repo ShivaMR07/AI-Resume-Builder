@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import EditorSections from './EditorSections';
 import ResumePreview from '../ResumePreview';
+import { TEMPLATES } from '../../constants/templates';
+import { exportJsonBackup } from '../../services/exportService';
 
 export default function StudioEditorView({
   // Core data
@@ -34,6 +36,7 @@ export default function StudioEditorView({
   addCustomSection,
   updateCustomSection,
   removeCustomSection,
+  duplicateCustomSection,
   addCustomItem,
   updateCustomItem,
   removeCustomItem,
@@ -61,6 +64,10 @@ export default function StudioEditorView({
   downloadAtsText,
   downloadDocx,
 
+  // Actions
+  onDuplicateResume,
+  onApplyTemplate,
+
   // ATS scan
   onScanAts,
 
@@ -76,16 +83,18 @@ export default function StudioEditorView({
   onAiImproveBullet,
   onAiSuggestSkills,
   onAiRewrite,
+  onAiGrammarCheck,
 
   // Inline editing
   isInlineEditing,
   toggleInlineEditing,
   onInlineUpdate,
 }) {
-  if (!draft) return null;
-
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [previewZoom, setPreviewZoom] = useState(0.75);
+  const [mobilePane, setMobilePane] = useState('edit'); // 'edit' | 'preview'
+
+  if (!draft) return null;
 
   const templateName = (draft.templateId || 'modern').replace(/-/g, ' ').toUpperCase();
 
@@ -134,7 +143,6 @@ export default function StudioEditorView({
             placeholder="Untitled Resume"
           />
 
-          {/* Save status indicator */}
           <span className={saveStatusClass} title={lastSavedLabel}>
             {saveStatusLabel}
           </span>
@@ -157,23 +165,58 @@ export default function StudioEditorView({
               type="button"
               onClick={redo}
               disabled={!canRedo}
-              title="Redo (Ctrl+Y)"
+              title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
             >
               ↪
             </button>
           </div>
+
+          {/* Quick Template Switcher */}
+          <select
+            className="template-switcher-select"
+            aria-label="Switch Template"
+            value={draft.templateId || 'modern'}
+            onChange={(e) => {
+              const tId = e.target.value;
+              if (onApplyTemplate) {
+                onApplyTemplate(tId);
+              } else {
+                updateDraft('templateId', tId);
+              }
+            }}
+            title="Switch Resume Template"
+          >
+            {TEMPLATES.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                🎨 {tpl.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="editor-topbar-right">
-          {/* Inline edit toggle */}
+          {/* Edit on page toggle */}
           <button
             className={`button secondary compact ${isInlineEditing ? 'active-toggle' : ''}`}
             type="button"
             onClick={toggleInlineEditing}
-            title={isInlineEditing ? 'Disable inline editing' : 'Click on preview to edit'}
+            title={isInlineEditing ? 'Disable editing directly on page' : 'Edit text directly on the A4 preview'}
           >
-            {isInlineEditing ? '✏️ Inline On' : '✏️ Inline Edit'}
+            {isInlineEditing ? '✏️ Editing on Page' : '✏️ Edit on Page'}
           </button>
+
+          {/* Duplicate */}
+          {onDuplicateResume && (
+            <button
+              className="button secondary compact"
+              type="button"
+              onClick={() => onDuplicateResume(draft)}
+              disabled={busy}
+              title="Duplicate this resume"
+            >
+              ⧉ Duplicate
+            </button>
+          )}
 
           {/* ATS Scan */}
           <button
@@ -184,45 +227,52 @@ export default function StudioEditorView({
             ✨ ATS Scan
           </button>
 
-          {/* Export dropdown */}
+          {/* Download Dropdown */}
           <div className="export-dropdown-wrapper">
             <button
               className="button secondary compact"
               type="button"
               onClick={() => setExportMenuOpen((v) => !v)}
             >
-              ⬇ Export ▾
+              ⬇ Download ▾
             </button>
             {exportMenuOpen && (
               <div className="export-dropdown-menu" onClick={() => setExportMenuOpen(false)}>
                 <button
                   className="export-menu-item"
                   type="button"
+                  onClick={() => window.print()}
+                >
+                  📄 PDF — Text, ATS-Safe
+                </button>
+                <button
+                  className="export-menu-item"
+                  type="button"
                   onClick={downloadVisualPdf}
                   disabled={isExportingPdf}
                 >
-                  📄 {isExportingPdf ? 'Exporting…' : 'Download PDF'}
+                  🖼️ {isExportingPdf ? 'Exporting Image PDF…' : 'PDF — Exact Image'}
                 </button>
                 <button
                   className="export-menu-item"
                   type="button"
                   onClick={() => downloadDocx && downloadDocx()}
                 >
-                  📝 Download Word (.docx)
+                  📝 Word (.docx)
                 </button>
                 <button
                   className="export-menu-item"
                   type="button"
                   onClick={() => downloadAtsText(draft)}
                 >
-                  📋 Download ATS Text
+                  📋 Plain Text (ATS .txt)
                 </button>
                 <button
                   className="export-menu-item"
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => exportJsonBackup(draft)}
                 >
-                  🖨️ Print
+                  💾 JSON Backup
                 </button>
               </div>
             )}
@@ -234,14 +284,33 @@ export default function StudioEditorView({
             type="button"
             onClick={saveResume}
             disabled={busy}
+            title="Save (Ctrl+S)"
           >
             {busy ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>
 
+      {/* ─── MOBILE EDIT / PREVIEW SWITCHER ─── */}
+      <div className="mobile-pane-switcher">
+        <button
+          type="button"
+          className={`mobile-pane-btn ${mobilePane === 'edit' ? 'active' : ''}`}
+          onClick={() => setMobilePane('edit')}
+        >
+          ✏️ Edit Content
+        </button>
+        <button
+          type="button"
+          className={`mobile-pane-btn ${mobilePane === 'preview' ? 'active' : ''}`}
+          onClick={() => setMobilePane('preview')}
+        >
+          📄 Live Preview
+        </button>
+      </div>
+
       {/* ─── TWO-COLUMN WORKSPACE ─── */}
-      <div className="resume-workspace">
+      <div className={`resume-workspace mobile-pane-${mobilePane}`}>
         {/* LEFT COLUMN: EDITOR FORM */}
         <EditorSections
           editorSection={editorSection}
@@ -266,6 +335,7 @@ export default function StudioEditorView({
           addCustomSection={addCustomSection}
           updateCustomSection={updateCustomSection}
           removeCustomSection={removeCustomSection}
+          onDuplicateCustomSection={duplicateCustomSection}
           addCustomItem={addCustomItem}
           updateCustomItem={updateCustomItem}
           removeCustomItem={removeCustomItem}
@@ -274,18 +344,19 @@ export default function StudioEditorView({
           onAiImproveBullet={onAiImproveBullet}
           onAiSuggestSkills={onAiSuggestSkills}
           onAiRewrite={onAiRewrite}
+          onAiGrammarCheck={onAiGrammarCheck}
         />
 
-        {/* RIGHT COLUMN: LIVE PREVIEW */}
+        {/* RIGHT COLUMN: LIVE A4 PREVIEW */}
         <div className="preview-panel">
           <div className="preview-toolbar">
             <div className="preview-toolbar-left">
-              <span className="preview-badge">📄 Live Preview</span>
+              <span className="preview-badge">📄 A4 Preview (210mm)</span>
               <span className="template-label">{templateName}</span>
             </div>
             <div className="preview-toolbar-right">
               {isInlineEditing && (
-                <span className="inline-edit-hint">Click text on resume to edit</span>
+                <span className="inline-edit-hint">Click any text on page to edit</span>
               )}
               <select
                 className="zoom-select"
@@ -302,8 +373,12 @@ export default function StudioEditorView({
             </div>
           </div>
 
-          <div className="preview-canvas-wrapper" style={{ '--preview-zoom': previewZoom }}>
-            <div className="preview-scaler" style={{ transform: `scale(${previewZoom})`, transformOrigin: 'top center' }}>
+          <div className="preview-canvas-wrapper">
+            <div
+              className="preview-scaler a4-page-container"
+              style={{ zoom: previewZoom }}
+            >
+              <div className="a4-page-break-guide" aria-hidden="true" title="Page 1 boundary (297mm)" />
               <ResumePreview
                 resume={draft}
                 previewRef={previewRef}

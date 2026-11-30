@@ -122,7 +122,7 @@ export default function App() {
     redo,
     canUndo,
     canRedo,
-  } = useResumeHistory(resumesDraft, handleHistoryRestore);
+  } = useResumeHistory(resumesDraft, handleHistoryRestore, saveDraft);
 
   // Sync useResumes -> useResumeHistory on edits & resume switches
   useEffect(() => {
@@ -172,6 +172,8 @@ export default function App() {
     handleAiSuggestSkills,
     handleAiRewrite,
     applyRewrittenText,
+    handleAiGrammarCheck,
+    applyGrammarFixes,
     runAtsAnalysis,
   } = useAi(token, draft, setDraftForAi, notify, setGlobalError);
 
@@ -188,6 +190,30 @@ export default function App() {
     if (!draft) return;
     const newSkills = (draft.skills || []).filter((_, i) => i !== index);
     updateDraft('skills', newSkills);
+    setHasUnsavedChanges(true);
+  };
+
+  const duplicateCustomSection = (secIdx) => {
+    if (!draft) return;
+    const list = [...(draft.customSections || [])];
+    const target = list[secIdx];
+    if (!target) return;
+    const newId = `custom_${Date.now()}`;
+    const copy = {
+      ...JSON.parse(JSON.stringify(target)),
+      id: newId,
+      title: `${target.title || 'Custom Section'} (Copy)`,
+    };
+    list.splice(secIdx + 1, 0, copy);
+    updateDraft('customSections', list);
+    const currentOrder = draft.formatting?.sectionOrder || [
+      'summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'achievements',
+    ];
+    const orderIdx = currentOrder.indexOf(target.id);
+    const nextOrder = [...currentOrder];
+    if (orderIdx >= 0) nextOrder.splice(orderIdx + 1, 0, newId);
+    else nextOrder.push(newId);
+    reorderSections(nextOrder);
     setHasUnsavedChanges(true);
   };
 
@@ -257,9 +283,19 @@ export default function App() {
 
   // ─── Navigation Handlers ───
   const handleOpenEditor = async (item) => {
+    if (hasUnsavedChanges && draft?.id && draft.id !== (item?.id || item?._id)) {
+      await saveDraft(draft, true);
+    }
     await openEditor(item);
     setActiveTab('editor');
     setIsInlineEditing(false);
+  };
+
+  const handleDuplicateAndOpen = async (item) => {
+    if (hasUnsavedChanges && draft?.id && draft.id === (item?.id || item?._id)) {
+      await saveDraft(draft, true);
+    }
+    await duplicateResume(item);
   };
 
   const handleCreateResume = async (presetKey, customTemplateId) => {
@@ -439,6 +475,7 @@ export default function App() {
           addCustomSection={addCustomSection}
           updateCustomSection={updateCustomSection}
           removeCustomSection={removeCustomSection}
+          duplicateCustomSection={duplicateCustomSection}
           addCustomItem={addCustomItem}
           updateCustomItem={updateCustomItem}
           removeCustomItem={removeCustomItem}
@@ -457,6 +494,8 @@ export default function App() {
           isExportingPdf={isExportingPdf}
           downloadDocx={downloadDocx}
           downloadAtsText={downloadAtsText}
+          onDuplicateResume={handleDuplicateAndOpen}
+          onApplyTemplate={handleApplyTemplateToDraft}
           onScanAts={handleScanAts}
           previewRef={previewRef}
           onBack={() => setActiveTab('dashboard')}
@@ -465,6 +504,7 @@ export default function App() {
           onAiImproveBullet={handleAiImproveBullet}
           onAiSuggestSkills={handleAiSuggestSkills}
           onAiRewrite={handleAiRewrite}
+          onAiGrammarCheck={handleAiGrammarCheck}
           isInlineEditing={isInlineEditing}
           toggleInlineEditing={toggleInlineEditing}
           onInlineUpdate={handleInlineUpdate}
@@ -477,6 +517,10 @@ export default function App() {
           resumes={resumes}
           draft={draft}
           setDraft={setResumesDraft}
+          onSelectResume={async (selected) => {
+            if (hasUnsavedChanges && draft?.id) await saveDraft(draft, true);
+            await openEditor(selected);
+          }}
           emptyResume={emptyResume}
           jdText={jdText}
           setJdText={setJdText}
@@ -486,6 +530,13 @@ export default function App() {
           onAddSkill={(kw) => {
             addSkillTag(kw);
             notify(`Added "${kw}" to skills!`);
+          }}
+          onAddSkills={(kws) => {
+            if (!draft || !kws.length) return;
+            const merged = [...new Set([...(draft.skills || []), ...kws])];
+            updateDraft('skills', merged);
+            setHasUnsavedChanges(true);
+            notify(`Added ${kws.length} selected keyword${kws.length === 1 ? '' : 's'} to skills!`);
           }}
         />
       )}
@@ -515,6 +566,7 @@ export default function App() {
         onApplyBullet={applyImprovedBullet}
         onApplySummary={applyGeneratedSummary}
         onApplyRewrite={applyRewrittenText}
+        onApplyGrammarFixes={applyGrammarFixes}
         onAddSkill={(skill) => {
           addSkillTag(skill);
           notify(`Added "${skill}" to skills!`);

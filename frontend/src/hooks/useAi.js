@@ -227,6 +227,80 @@ export function useAi(token, draft, setDraft, notify, setGlobalError) {
     notify('Rewritten content applied to resume.');
   };
 
+  // Grammar & Spelling Check
+  const handleAiGrammarCheck = async (targetText = '') => {
+    if (!draft) return;
+    setAiLoading('grammar');
+    setGlobalError('');
+    try {
+      const result = await apiRequest('/ai/grammar', {
+        method: 'POST',
+        body: JSON.stringify({
+          resume: draft,
+          text: targetText,
+        }),
+      }, token);
+
+      setAiModal({
+        open: true,
+        type: 'grammar',
+        data: {
+          issues: result.issues || [],
+          method: result.method,
+          notice: result.notice,
+        },
+      });
+    } catch (err) {
+      setGlobalError(`Grammar check failed: ${err.message}`);
+    } finally {
+      setAiLoading('');
+    }
+  };
+
+  const applyGrammarFixes = (selectedIssues = []) => {
+    if (!draft || selectedIssues.length === 0) {
+      setAiModal({ open: false, type: '', data: null });
+      return;
+    }
+
+    setDraft((curr) => {
+      if (!curr) return curr;
+      let next = { ...curr };
+      let experience = [...(curr.experience || [])];
+      let projects = [...(curr.projects || [])];
+
+      selectedIssues.forEach((issue) => {
+        if (issue.field === 'summary') {
+          next.summary = issue.corrected;
+          return;
+        }
+        const expMatch = issue.field?.match(/^experience\[(\d+)\]\.bullets\[(\d+)\]$/);
+        if (expMatch) {
+          const eIdx = parseInt(expMatch[1], 10);
+          const bIdx = parseInt(expMatch[2], 10);
+          if (experience[eIdx]) {
+            const bullets = [...(experience[eIdx].bullets || [])];
+            bullets[bIdx] = issue.corrected;
+            experience[eIdx] = { ...experience[eIdx], bullets };
+          }
+          return;
+        }
+        const projMatch = issue.field?.match(/^projects\[(\d+)\]\.description$/);
+        if (projMatch) {
+          const pIdx = parseInt(projMatch[1], 10);
+          if (projects[pIdx]) {
+            projects[pIdx] = { ...projects[pIdx], description: issue.corrected };
+          }
+        }
+      });
+
+      return { ...next, experience, projects };
+    });
+
+    setAiModal({ open: false, type: '', data: null });
+    notify(`Applied ${selectedIssues.length} grammar fix${selectedIssues.length === 1 ? '' : 'es'}.`);
+  };
+
   return {
     aiLoading,
     aiModal,
@@ -242,6 +316,8 @@ export function useAi(token, draft, setDraft, notify, setGlobalError) {
     handleAiSuggestSkills,
     handleAiRewrite,
     applyRewrittenText,
+    handleAiGrammarCheck,
+    applyGrammarFixes,
     runAtsAnalysis,
   };
 }

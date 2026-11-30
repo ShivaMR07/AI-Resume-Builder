@@ -147,18 +147,32 @@ export default function ResumePreview({
     }
   };
 
+  const fontSizePt = typeof fontSize === 'number'
+    ? fontSize
+    : fontSize === 'small' ? 9.5 : fontSize === 'large' ? 12 : 10.5;
+  const marginsMm = typeof margins === 'number'
+    ? margins
+    : margins === 'compact' ? 10 : (margins === 'spacious' || margins === 'wide') ? 24 : 16;
+  const lineHeightNum = typeof lineHeight === 'number'
+    ? lineHeight
+    : (lineHeight === 'compact' || lineHeight === 'tight') ? 1.25 : lineHeight === 'relaxed' ? 1.65 : 1.45;
+  const sectionSpacingVal = formatting.sectionSpacing;
+  const sectionGapPx = typeof sectionSpacingVal === 'number'
+    ? sectionSpacingVal
+    : sectionSpacingVal === 'compact' ? 10 : sectionSpacingVal === 'relaxed' ? 24 : 16;
+
   const fontStyle = {
     fontFamily: getFontFamilyCss(),
+    fontSize: `${fontSizePt}pt`,
+    lineHeight: lineHeightNum,
     '--resume-accent': accentColor,
-    '--resume-font-scale':
-      fontSize === 'small' ? '0.9' : fontSize === 'large' ? '1.1' : '1.0',
-    '--resume-margin-padding':
-      margins === 'compact' ? '14mm' : margins === 'spacious' ? '26mm' : '20mm',
-    '--resume-line-height':
-      lineHeight === 'compact' ? '1.25' : lineHeight === 'relaxed' ? '1.65' : '1.45',
+    '--resume-font-scale': String((fontSizePt / 10.5).toFixed(3)),
+    '--resume-margin-padding': `${marginsMm}mm`,
+    '--resume-line-height': String(lineHeightNum),
+    '--resume-section-gap': `${sectionGapPx}px`,
   };
 
-  const spacingClass = `spacing-${spacing} fontsize-${fontSize} margins-${margins}`;
+  const spacingClass = `spacing-${spacing} fontsize-${typeof fontSize === 'string' ? fontSize : 'custom'} margins-${typeof margins === 'string' ? margins : 'custom'}`;
 
   // -------------------------------------------------------------
   // Section Render Helpers
@@ -461,6 +475,7 @@ export default function ResumePreview({
   };
 
   const renderCustomSection = (cSec, sIdx) => {
+    if (!isVisible(cSec.id)) return null;
     if (!cSec.title || (!cSec.items?.length && !isInlineEditing)) return null;
     return (
       <div className="preview-section section-custom" key={cSec.id || `custom-${sIdx}`}>
@@ -563,11 +578,15 @@ export default function ResumePreview({
   };
 
   // Renders all standard and custom sections according to dynamic sectionOrder
-  const renderOrderedSections = () => {
+  const renderOrderedSections = (allowedKeys = null) => {
+    const keysToRender = allowedKeys
+      ? sectionOrder.filter((k) => allowedKeys.includes(k) || (allowedKeys.includes('__custom__') && (k.startsWith('custom_') || k.startsWith('custom-'))))
+      : sectionOrder;
+
     return (
       <>
-        {sectionOrder.map((secKey) => {
-          if (secKey.startsWith('custom_')) {
+        {keysToRender.map((secKey) => {
+          if (secKey.startsWith('custom_') || secKey.startsWith('custom-')) {
             const cIdx = customSections.findIndex((s) => s.id === secKey);
             if (cIdx >= 0) {
               return renderCustomSection(customSections[cIdx], cIdx);
@@ -578,9 +597,10 @@ export default function ResumePreview({
           return renderer ? renderer() : null;
         })}
         {/* Render any custom sections not in sectionOrder */}
-        {customSections
-          .filter((s) => !sectionOrder.includes(s.id))
-          .map((cSec, sIdx) => renderCustomSection(cSec, sIdx))}
+        {(!allowedKeys || allowedKeys.includes('__custom__')) &&
+          customSections
+            .filter((s) => !sectionOrder.includes(s.id))
+            .map((cSec, sIdx) => renderCustomSection(cSec, sIdx))}
       </>
     );
   };

@@ -1,20 +1,23 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 
 /**
- * Manages undo/redo history stack for the active resume draft
+ * Manages undo/redo history stack for the active resume draft.
+ * Rapid edits within 800ms are coalesced into a single undo step so
+ * typing in a field doesn't create one history entry per keystroke.
  */
-export function useResumeHistory(initialDraft, onRestore) {
+export function useResumeHistory(initialDraft, onRestore, onSave) {
   const [past, setPast] = useState([]);
   const [present, setPresent] = useState(initialDraft);
   const [future, setFuture] = useState([]);
   const isUndoRedoAction = useRef(false);
+  const lastPushTimeRef = useRef(0);
 
-  // Sync present if initialDraft changes from an external source (e.g. openEditor)
   const setInitial = useCallback((draft) => {
     setPast([]);
     setPresent(draft);
     setFuture([]);
     isUndoRedoAction.current = false;
+    lastPushTimeRef.current = 0;
   }, []);
 
   const canUndo = past.length > 0;
@@ -26,6 +29,7 @@ export function useResumeHistory(initialDraft, onRestore) {
     setPast((currentPast) => currentPast.slice(0, currentPast.length - 1));
     setFuture((currentFuture) => [present, ...currentFuture]);
     isUndoRedoAction.current = true;
+    lastPushTimeRef.current = 0;
     setPresent(previous);
     if (onRestore) onRestore(previous);
   }, [canUndo, past, present, onRestore]);
@@ -36,17 +40,14 @@ export function useResumeHistory(initialDraft, onRestore) {
     setFuture((currentFuture) => currentFuture.slice(1));
     setPast((currentPast) => [...currentPast, present]);
     isUndoRedoAction.current = true;
+    lastPushTimeRef.current = 0;
     setPresent(next);
     if (onRestore) onRestore(next);
   }, [canRedo, future, present, onRestore]);
 
-  /**
-   * Set new draft with automatic history push
-   * @param {Object|Function} newDraftOrUpdater
-   * @param {boolean} recordHistory - whether to push to history (default: true)
-   */
   const updatePresent = useCallback(
     (newDraftOrUpdater, recordHistory = true) => {
+      const now = Date.now();
       setPresent((prevPresent) => {
         const nextPresent =
           typeof newDraftOrUpdater === 'function'
@@ -54,11 +55,15 @@ export function useResumeHistory(initialDraft, onRestore) {
             : newDraftOrUpdater;
 
         if (recordHistory && prevPresent && !isUndoRedoAction.current) {
-          setPast((currentPast) => {
-            // Keep maximum 40 history steps to prevent excessive memory usage
-            const trimmed = currentPast.length >= 40 ? currentPast.slice(1) : currentPast;
-            return [...trimmed, prevPresent];
-          });
+          const shouldCoalesce = now - lastPushTimeRef.current < 800;
+          lastPushTimeRef.current = now;
+
+          if (!shouldCoalesce) {
+            setPast((currentPast) => {
+              const trimmed = currentPast.length >= 40 ? currentPast.slice(1) : currentPast;
+              return [...trimmed, prevPresent];
+            });
+          }
           setFuture([]);
         }
 
@@ -69,25 +74,31 @@ export function useResumeHistory(initialDraft, onRestore) {
     []
   );
 
-  // Global Keyboard Shortcuts (Ctrl+Z / Cmd+Z, Ctrl+Y / Cmd+Y / Ctrl+Shift+Z)
+  // Global Keyboard Shortcuts: Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Ctrl+S
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Don't intercept if inside an active input or textarea where native undo is needed
       const isInput =
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement;
+        e.target instanceof HTMLTextAreaElement ||
+        e.target?.isContentEditable;
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const modKey = isMac ? e.metaKey : e.ctrlKey;
-
       if (!modKey) return;
 
-      if (e.key === 'z' && !e.shiftKey) {
+      const key = e.key.toLowerCase();
+      if (key === 's') {
+        e.preventDefault();
+        if (onSave) onSave();
+        return;
+      }
+
+      if (key === 'z' && !e.shiftKey) {
         if (!isInput && canUndo) {
           e.preventDefault();
           undo();
         }
-      } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
         if (!isInput && canRedo) {
           e.preventDefault();
           redo();
@@ -97,7 +108,7 @@ export function useResumeHistory(initialDraft, onRestore) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canUndo, canRedo, undo, redo]);
+  }, [canUndo, canRedo, undo, redo, onSave]);
 
   return {
     draft: present,

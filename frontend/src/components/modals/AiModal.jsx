@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 const TONE_LABELS = {
   impactful: '🚀 Impactful',
@@ -14,10 +14,25 @@ export default function AiModal({
   onApplySummary,
   onAddSkill,
   onApplyRewrite,
+  onApplyGrammarFixes,
 }) {
+  const [selectedGrammarIds, setSelectedGrammarIds] = useState([]);
+
+  useEffect(() => {
+    if (aiModal.open && aiModal.type === 'grammar' && Array.isArray(aiModal.data?.issues)) {
+      setSelectedGrammarIds(aiModal.data.issues.map((i) => i.id));
+    }
+  }, [aiModal]);
+
   if (!aiModal.open || !aiModal.data) return null;
 
   const { type, data } = aiModal;
+
+  const toggleGrammarIssue = (id) => {
+    setSelectedGrammarIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
@@ -29,6 +44,7 @@ export default function AiModal({
             {type === 'summary' && '✨ AI-Generated Executive Summary'}
             {type === 'skills' && '✨ Recommended Skills'}
             {type === 'rewrite' && `✨ AI Rewrite — ${TONE_LABELS[data.tone] || data.tone || 'Polished'}`}
+            {type === 'grammar' && '✍️ Grammar & Spelling Review'}
           </h3>
           <button
             className="close-modal-btn"
@@ -54,7 +70,7 @@ export default function AiModal({
               </div>
               <div className="ai-feedback-box">
                 <strong>ATS &amp; Writing Strategy:</strong>
-                <p>{data.explanation || data.feedback || 'Reframed with strong action verbs and quantified impact.'}</p>
+                <p>{data.explanation || data.feedback || 'Reframed with strong action verbs while preserving factual accuracy.'}</p>
                 <span className="small text-accent">Engine: {data.method}</span>
               </div>
             </>
@@ -129,12 +145,55 @@ export default function AiModal({
               )}
             </>
           )}
+
+          {/* ── GRAMMAR type ── */}
+          {type === 'grammar' && (
+            <div className="grammar-review-list">
+              {(!data.issues || data.issues.length === 0) ? (
+                <div className="ai-feedback-box">
+                  <strong>Looks clean!</strong>
+                  <p>No spelling, punctuation, or grammar issues were detected across your summary, bullets, and projects.</p>
+                </div>
+              ) : (
+                <>
+                  <p className="muted small">
+                    Found {data.issues.length} suggested fix{data.issues.length === 1 ? '' : 'es'}. Uncheck any you want to skip:
+                  </p>
+                  {data.issues.map((issue) => {
+                    const checked = selectedGrammarIds.includes(issue.id);
+                    return (
+                      <label key={issue.id} className={`grammar-issue-card ${checked ? 'selected' : ''}`}>
+                        <div className="grammar-issue-header">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleGrammarIssue(issue.id)}
+                          />
+                          <strong>{issue.label}</strong>
+                          <span className="grammar-reason-pill">{issue.reason}</span>
+                        </div>
+                        <div className="diff-box compact">
+                          <div className="original-text">{issue.original}</div>
+                          <div className="improved-text">{issue.corrected}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </>
+              )}
+              {data.method && (
+                <div className="ai-feedback-box">
+                  <span className="small text-accent">Engine: {data.method}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ─── FOOTER ─── */}
         <div className="modal-footer">
           <button className="button secondary" type="button" onClick={onClose}>
-            {type === 'skills' ? 'Done' : 'Cancel'}
+            {type === 'skills' || (type === 'grammar' && (!data.issues || data.issues.length === 0)) ? 'Done' : 'Cancel'}
           </button>
 
           {type === 'bullet' && (
@@ -154,11 +213,25 @@ export default function AiModal({
               className="button primary"
               type="button"
               onClick={() => {
-                onApplyRewrite && onApplyRewrite();
+                if (onApplyRewrite) onApplyRewrite();
                 onClose();
               }}
             >
               Apply to Resume
+            </button>
+          )}
+
+          {type === 'grammar' && data.issues?.length > 0 && (
+            <button
+              className="button primary"
+              type="button"
+              disabled={selectedGrammarIds.length === 0}
+              onClick={() => {
+                const chosen = data.issues.filter((i) => selectedGrammarIds.includes(i.id));
+                if (onApplyGrammarFixes) onApplyGrammarFixes(chosen);
+              }}
+            >
+              Apply {selectedGrammarIds.length} Fix{selectedGrammarIds.length === 1 ? '' : 'es'}
             </button>
           )}
         </div>
