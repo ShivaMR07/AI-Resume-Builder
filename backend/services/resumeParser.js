@@ -1,6 +1,99 @@
 const mammoth = require('mammoth');
 
 /**
+ * Ensures browser geometry/canvas globals expected by PDF.js / pdf-parse exist in
+ * Node.js and Vercel serverless environments without throwing ReferenceError.
+ */
+function ensurePdfRuntimeCompatibility() {
+  try {
+    const canvasPkg = require('@napi-rs/canvas');
+    if (typeof globalThis.DOMMatrix === 'undefined' && canvasPkg.DOMMatrix) {
+      globalThis.DOMMatrix = canvasPkg.DOMMatrix;
+    }
+    if (typeof globalThis.ImageData === 'undefined' && canvasPkg.ImageData) {
+      globalThis.ImageData = canvasPkg.ImageData;
+    }
+    if (typeof globalThis.Path2D === 'undefined' && canvasPkg.Path2D) {
+      globalThis.Path2D = canvasPkg.Path2D;
+    }
+  } catch (err) {
+    // Native canvas bindings are optional; fall back to minimal pure-JS shims below.
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('Optional @napi-rs/canvas polyfill unavailable, using minimal JS shims:', err.message);
+    }
+  }
+
+  if (typeof globalThis.DOMMatrix === 'undefined') {
+    globalThis.DOMMatrix = class DOMMatrix {
+      constructor(init) {
+        const vals = Array.isArray(init) && init.length >= 6 ? init : [1, 0, 0, 1, 0, 0];
+        this.a = vals[0];
+        this.b = vals[1];
+        this.c = vals[2];
+        this.d = vals[3];
+        this.e = vals[4];
+        this.f = vals[5];
+      }
+      multiply() { return new globalThis.DOMMatrix([this.a, this.b, this.c, this.d, this.e, this.f]); }
+      translate(tx = 0, ty = 0) { return new globalThis.DOMMatrix([this.a, this.b, this.c, this.d, this.e + tx, this.f + ty]); }
+      scale(sx = 1, sy = sx) { return new globalThis.DOMMatrix([this.a * sx, this.b, this.c, this.d * sy, this.e, this.f]); }
+    };
+  }
+
+  if (typeof globalThis.ImageData === 'undefined') {
+    globalThis.ImageData = class ImageData {
+      constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        this.data = new Uint8ClampedArray((width || 0) * (height || 0) * 4);
+      }
+    };
+  }
+
+  if (typeof globalThis.Path2D === 'undefined') {
+    globalThis.Path2D = class Path2D {
+      moveTo() {}
+      lineTo() {}
+      bezierCurveTo() {}
+      quadraticCurveTo() {}
+      closePath() {}
+      rect() {}
+      addPath() {}
+    };
+  }
+}
+
+/**
+ * Configures PDF worker behavior safely for serverless / Node environments
+ * and provides a static require hint for Vercel's file tracer.
+ */
+function configurePdfParserRuntime(pdfModule) {
+  // Static hint so serverless bundlers (Vercel NFT) retain pdf-parse v1's pdf.js build
+  try {
+    const legacyPdfJs = require('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js');
+    if (legacyPdfJs) {
+      legacyPdfJs.disableWorker = true;
+    }
+  } catch {
+    // Only applies to pdf-parse v1.x bundled pdf.js path
+  }
+
+  if (pdfModule && pdfModule.PDFParse && typeof pdfModule.PDFParse.setWorker === 'function') {
+    try {
+      const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
+      pdfModule.PDFParse.setWorker(workerPath);
+    } catch {
+      try {
+        const workerPath = require.resolve('pdfjs-dist/build/pdf.worker.mjs');
+        pdfModule.PDFParse.setWorker(workerPath);
+      } catch {
+        // Ignore if pdfjs-dist worker is not present (e.g., pdf-parse v1.x)
+      }
+    }
+  }
+}
+
+/**
  * Decode common HTML entities from mammoth HTML output
  */
 function decodeHtmlEntities(str = '') {
@@ -23,13 +116,16 @@ async function extractRawText(fileBuffer, mimeType, filename = '') {
   // 1. PDF Parser
   if (mimeType === 'application/pdf' || lowerName.endsWith('.pdf')) {
     try {
+      ensurePdfRuntimeCompatibility();
       const pdfModule = require('pdf-parse');
+      configurePdfParserRuntime(pdfModule);
+
       if (typeof pdfModule === 'function') {
-        const pdfData = await pdfModule(fileBuffer);
+        const pdfData = await pdfModule(fileBuffer, { version: 'v1.10.100', max: 0 });
         return pdfData.text || '';
       }
       if (pdfModule && pdfModule.PDFParse) {
-        const parser = new pdfModule.PDFParse({ data: fileBuffer });
+        const parser = new pdfModule.PDFParse({ data: fileBuffer, verbosity: 0 });
         try {
           const pdfData = await parser.getText();
           return pdfData.text || '';
@@ -40,7 +136,7 @@ async function extractRawText(fileBuffer, mimeType, filename = '') {
         }
       }
       if (pdfModule && typeof pdfModule.default === 'function') {
-        const pdfData = await pdfModule.default(fileBuffer);
+        const pdfData = await pdfModule.default(fileBuffer, { version: 'v1.10.100', max: 0 });
         return pdfData.text || '';
       }
       throw new Error('PDF parsing engine interface is unrecognized.');
